@@ -1,0 +1,44 @@
+# Private keys and any PEM/DER key materials
+*.key
+*.pem
+*.p12
+*.pfx
+*.p8
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+
+# MQTT password files and possible credential exports
+**/passwords
+**/passwords.*
+**/passwd
+**/passwd.*
+**/passwordfile
+**/passwordfile.*
+**/password.txt
+**/passwords.txt
+**/secrets/**
+**/.env
+**/.env.*
+!.env.example
+
+# Runtime state / sensitive traffic
+**/data/**
+**/log/**
+**/logs/**
+*.log
+*.db
+*.sqlite*
+*.backup
+*.bak
+*.srl
+
+# SSH/local editor state
+.DS_Store
+**/.ssh/**
+*.swp
+*~
+
+# Raw terminal captures should be reviewed/redacted before sharing
+**/raw-logs/**

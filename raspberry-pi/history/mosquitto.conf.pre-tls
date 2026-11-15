@@ -1,0 +1,26 @@
+# =====================================
+# Raspberry Pi 5 MQTT Server
+# Eclipse Mosquitto 2.1
+# =====================================
+
+# MQTT listener (inside Docker)
+listener 1883
+listener_allow_anonymous false
+
+# Authentication
+plugin /usr/lib/mosquitto_password_file.so
+plugin_opt_password_file /mosquitto/config/passwords
+
+# Persistent message storage
+persistence true
+persistence_location /mosquitto/data/
+autosave_interval 1800
+
+# Logging
+log_dest stdout
+log_dest file /mosquitto/log/mosquitto.log
+log_timestamp true
+log_type error
+log_type warning
+log_type notice
+log_type information
