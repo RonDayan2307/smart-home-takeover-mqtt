@@ -42,3 +42,11 @@ id_ed25519*
 
 # Raw terminal captures should be reviewed/redacted before sharing
 **/raw-logs/**
+
+
+
+
+# PlatformIO
+**/include/secrets.h
+**/.pio/
+**/.vscode/.browse.c_cpp.db*
