@@ -11,6 +11,10 @@ namespace {
 constexpr uint32_t BEEP_MS = 500;
 constexpr uint32_t MAX_ON_MS = 10000;
 
+constexpr uint8_t BUZZER_PIN = 8;
+constexpr uint8_t BUZZER_ON_LEVEL = HIGH;
+constexpr uint8_t BUZZER_OFF_LEVEL = LOW;
+
 const char* const SUBSCRIPTIONS[] = {"smarthome/buzzer/actions"};
 const char* const PUBLICATIONS[] = {"smarthome/buzzer/info"};
 
@@ -32,8 +36,14 @@ void publishInfo(const char* message) {
 }
 
 void stopBuzzer(const char* event) {
+    // Stop physical buzzer
+    digitalWrite(BUZZER_PIN, BUZZER_OFF_LEVEL);
+
     mode = BuzzerMode::OFF;
-    publishInfo(event);
+
+    if (event != nullptr) {
+        publishInfo(event);
+    }
 }
 
 void startBuzzer(BuzzerMode requestedMode) {
@@ -45,6 +55,9 @@ void startBuzzer(BuzzerMode requestedMode) {
     mode = requestedMode;
     startedAt = millis();
 
+    // Activate physical buzzer
+    digitalWrite(BUZZER_PIN, BUZZER_ON_LEVEL);
+
     if (mode == BuzzerMode::BEEP) {
         publishInfo("{\"event\":\"beep_started\",\"state\":\"ON\"}");
     } else {
@@ -53,8 +66,12 @@ void startBuzzer(BuzzerMode requestedMode) {
 }
 
 void buzzerSetup() {
+    digitalWrite(BUZZER_PIN, BUZZER_OFF_LEVEL);
+    pinMode(BUZZER_PIN, OUTPUT);
+
     mode = BuzzerMode::OFF;
-    Serial.println("[BUZZER] Simulation initialized");
+
+    Serial.println("[BUZZER] Hardware initialized");
 }
 
 void buzzerOnMessage(const char* topic, const uint8_t* payload, unsigned int length) {
@@ -105,11 +122,11 @@ void buzzerConnected() {
 }
 
 void buzzerDisconnected() {
-    if (mode != BuzzerMode::OFF) {
-        Serial.println("[BUZZER] Connection lost - stopping");
-    }
+    digitalWrite(BUZZER_PIN, BUZZER_OFF_LEVEL);
 
     mode = BuzzerMode::OFF;
+
+    Serial.println("[BUZZER] MQTT disconnected - buzzer stopped");
 }
 
 } // namespace
