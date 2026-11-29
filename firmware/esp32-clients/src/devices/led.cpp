@@ -13,7 +13,7 @@ namespace {
 // ==========================================
 
 // Onboard blue LED - ESP32-C6 SuperMini
-constexpr uint8_t LED_PIN = 15;
+constexpr uint8_t LED_PIN = 20;
 
 constexpr uint8_t LED_ON_LEVEL = HIGH;
 constexpr uint8_t LED_OFF_LEVEL = LOW;
