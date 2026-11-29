@@ -18,8 +18,6 @@ constexpr uint8_t LED_PIN = 15;
 constexpr uint8_t LED_ON_LEVEL = HIGH;
 constexpr uint8_t LED_OFF_LEVEL = LOW;
 
-constexpr uint32_t BLINK_INTERVAL_MS = 500;
-
 // ==========================================
 // LED state
 // ==========================================
@@ -27,25 +25,26 @@ constexpr uint32_t BLINK_INTERVAL_MS = 500;
 enum class LedMode {
     OFF,
     ON,
-    BLINK
 };
+
+const char* modeToString(LedMode mode) {
+    switch (mode) {
+        case LedMode::ON:  return "ON";
+        case LedMode::OFF: return "OFF";
+    }
+    return "UNKNOWN";
+}
 
 LedMode currentMode = LedMode::OFF;
 
-bool ledIsOn = false;
 uint32_t lastToggleAt = 0;
 
 // ==========================================
 // MQTT configuration
 // ==========================================
 
-const char* const SUBSCRIPTIONS[] = {
-    "smarthome/led/actions"
-};
-
-const char* const PUBLICATIONS[] = {
-    "smarthome/led/info"
-};
+const char* const SUBSCRIPTIONS[] = {"smarthome/led/actions"};
+const char* const PUBLICATIONS[] = {"smarthome/led/info"};
 
 // ==========================================
 // MQTT publishing
@@ -59,56 +58,42 @@ void publishInfo(const char* message) {
     }
 }
 
+// Builds a JSON string describing the current LED state, ready to publish.
+String getInfo() {
+    char msg[128];
+    snprintf(msg, sizeof(msg),
+             "{\"event\":\"get_info\",\"state\":\"%s\",\"last_toggle_ms\":%lu}",
+             modeToString(currentMode),
+             static_cast<unsigned long>(lastToggleAt));
+    return String(msg);
+}
+
 // ==========================================
 // LED control
 // ==========================================
 
 void setLed(bool on) {
-    ledIsOn = on;
-
-    digitalWrite(
-        LED_PIN,
-        on ? LED_ON_LEVEL : LED_OFF_LEVEL
-    );
-}
-
-void turnOffLocal() {
-    currentMode = LedMode::OFF;
-    setLed(false);
+    currentMode = on ? LedMode::ON : LedMode::OFF;
+    digitalWrite(LED_PIN, on ? LED_ON_LEVEL : LED_OFF_LEVEL);
 }
 
 void changeMode(LedMode newMode) {
-    currentMode = newMode;
+    if (currentMode == newMode) {
+        char msg[96];
+        const char* modeStr = modeToString(currentMode);
+        snprintf(msg, sizeof(msg), "{\"event\":\"already_%s\",\"state\":\"%s\"}", modeStr, modeStr);
+        publishInfo(msg);
+        return;
+    }
+
     lastToggleAt = millis();
 
-    switch (currentMode) {
-
-        case LedMode::OFF:
-            setLed(false);
-
-            publishInfo(
-                "{\"event\":\"off\","
-                "\"state\":\"OFF\"}"
-            );
-            break;
-
-        case LedMode::ON:
-            setLed(true);
-
-            publishInfo(
-                "{\"event\":\"on\","
-                "\"state\":\"ON\"}"
-            );
-            break;
-
-        case LedMode::BLINK:
-            setLed(true);
-
-            publishInfo(
-                "{\"event\":\"blink_started\","
-                "\"state\":\"BLINK\"}"
-            );
-            break;
+    if (newMode == LedMode::OFF) {
+        setLed(false);
+        publishInfo("{\"event\":\"off\",\"state\":\"OFF\"}");
+    } else {
+        setLed(true);
+        publishInfo("{\"event\":\"on\",\"state\":\"ON\"}");
     }
 }
 
@@ -122,8 +107,7 @@ void ledSetup() {
     digitalWrite(LED_PIN, LED_OFF_LEVEL);
     pinMode(LED_PIN, OUTPUT);
 
-    turnOffLocal();
-
+    setLed(false);
     Serial.println("[LED] Hardware initialized");
 }
 
@@ -131,56 +115,33 @@ void ledSetup() {
 // Device lifecycle: MQTT messages
 // ==========================================
 
-void ledOnMessage(
-    const char* topic,
-    const uint8_t* payload,
-    unsigned int length
-) {
+void ledOnMessage(const char* topic, const uint8_t* payload, unsigned int length) {
     if (strcmp(topic, SUBSCRIPTIONS[0]) != 0) {
         return;
     }
 
-    Serial.printf(
-        "[LED] MQTT message received on %s\n",
-        topic
-    );
+    Serial.printf("[LED] MQTT message received on %s\n", topic);
 
     // ON
-    if (length == 2 &&
-        memcmp(payload, "ON", 2) == 0) {
-
+    if (length == 2 && memcmp(payload, "ON", 2) == 0) {
         changeMode(LedMode::ON);
         return;
     }
 
     // OFF
-    if (length == 3 &&
-        memcmp(payload, "OFF", 3) == 0) {
-
+    if (length == 3 && memcmp(payload, "OFF", 3) == 0) {
         changeMode(LedMode::OFF);
         return;
     }
 
-    // BLINK
-    if (length == 5 &&
-        memcmp(payload, "BLINK", 5) == 0) {
-
-        changeMode(LedMode::BLINK);
-        return;
-    }
-
-    // PING
-    if (length == 4 &&
-        memcmp(payload, "PING", 4) == 0) {
-
-        publishInfo("{\"event\":\"pong\"}");
+    // GET_INFO
+    if (length == 8 && memcmp(payload, "GET_INFO", 8) == 0) {
+        publishInfo(getInfo().c_str());
         return;
     }
 
     // Unknown command
-    publishInfo(
-        "{\"event\":\"invalid_command\"}"
-    );
+    publishInfo("{\"event\":\"invalid_command\"}");
 }
 
 // ==========================================
@@ -188,34 +149,14 @@ void ledOnMessage(
 // ==========================================
 
 void ledLoop() {
-
     // Stop LED activity if MQTT is disconnected.
     if (!mqttIsConnected()) {
 
         if (currentMode != LedMode::OFF) {
-            turnOffLocal();
-
-            Serial.println(
-                "[LED] MQTT disconnected - LED OFF"
-            );
+            setLed(false);
+            Serial.println("[LED] MQTT disconnected - LED OFF");
         }
-
         return;
-    }
-
-    // Nothing to do unless blinking.
-    if (currentMode != LedMode::BLINK) {
-        return;
-    }
-
-    uint32_t now = millis();
-
-    if (now - lastToggleAt >= BLINK_INTERVAL_MS) {
-
-        lastToggleAt = now;
-
-        // Toggle without blocking MQTT processing.
-        setLed(!ledIsOn);
     }
 }
 
@@ -226,12 +167,8 @@ void ledLoop() {
 void ledConnected() {
     Serial.println("[LED] MQTT connected");
 
-    turnOffLocal();
-
-    publishInfo(
-        "{\"event\":\"connected\","
-        "\"state\":\"OFF\"}"
-    );
+    setLed(false);
+    publishInfo("{\"event\":\"connected\",\"state\":\"OFF\"}");
 }
 
 // ==========================================
@@ -240,8 +177,7 @@ void ledConnected() {
 
 void ledDisconnected() {
     Serial.println("[LED] MQTT disconnected");
-
-    turnOffLocal();
+    setLed(false);
 }
 
 // ==========================================
