@@ -11,15 +11,21 @@ namespace {
 // Buzzer hardware configuration
 // ==========================================
 
-constexpr uint8_t BUZZER_PIN = 8;
-constexpr uint8_t BUZZER_ON_LEVEL = HIGH;
-constexpr uint8_t BUZZER_OFF_LEVEL = LOW;
+constexpr uint8_t BUZZER_PIN = 6;
+constexpr uint32_t BUZZER_PWM_RESOLUTION_BITS = 8;
+constexpr uint32_t BUZZER_PWM_INITIAL_FREQ_HZ = 2000;
+
+// Tone frequencies (a passive buzzer is required for ledcWriteTone).
+constexpr uint32_t ARMED_BEEP_FREQ_HZ = 2000;
+constexpr uint32_t SIREN_LOW_FREQ_HZ = 1000;
+constexpr uint32_t SIREN_HIGH_FREQ_HZ = 2500;
+constexpr uint32_t SIREN_TONE_MS = 400; // Duration of each siren tone before it alternates.
 
 // While armed: a short beep every ARMED_BEEP_INTERVAL_MS.
-constexpr uint32_t ARMED_BEEP_MS = 100;
+constexpr uint32_t ARMED_BEEP_MS = 50;
 constexpr uint32_t ARMED_BEEP_INTERVAL_MS = 2000;
 
-// While triggered the buzzer is on continuously.
+// While triggered the siren alternates between two tones continuously.
 // Safety cap: the siren stops by itself after this long and the alarm
 // returns to ARMED.
 constexpr uint32_t SIREN_TIMEOUT_MS = 60000;
@@ -90,8 +96,15 @@ void publishEvent(const char* event) {
 // Buzzer control
 // ==========================================
 
-void setBuzzer(bool on) {
-    digitalWrite(BUZZER_PIN, on ? BUZZER_ON_LEVEL : BUZZER_OFF_LEVEL);
+// Plays a tone at freqHz; 0 silences the buzzer.
+// Skips the call when the frequency is unchanged, since this runs every loop.
+void setBuzzerTone(uint32_t freqHz) {
+    static uint32_t currentFreq = 0;
+    if (freqHz == currentFreq) {
+        return;
+    }
+    currentFreq = freqHz;
+    ledcWriteTone(BUZZER_PIN, freqHz);
 }
 
 // ==========================================
@@ -121,7 +134,7 @@ void disarm() {
 
     currentState = AlarmState::DISARMED;
     cooldownActive = false;
-    setBuzzer(false);
+    setBuzzerTone(0);
 
     publishEvent("disarmed");
 }
@@ -141,8 +154,8 @@ void trigger() {
     cooldownActive = false;
     triggeredAt = millis();
 
-    // Continuous beep: stays on until disarmed or timed out.
-    setBuzzer(true);
+    // Siren tone starts immediately; alarmLoop() alternates it.
+    setBuzzerTone(SIREN_HIGH_FREQ_HZ);
 
     publishEvent("triggered");
 }
@@ -163,8 +176,12 @@ bool payloadEquals(const uint8_t* payload, unsigned int length, const char* expe
 void alarmSetup() {
     Serial.println("[ALARM] Initializing device");
 
-    digitalWrite(BUZZER_PIN, BUZZER_OFF_LEVEL);
-    pinMode(BUZZER_PIN, OUTPUT);
+    // Arduino-ESP32 core 3.x API (required for ESP32-C6): attach the pin to a
+    // LEDC channel, then drive it with ledcWriteTone().
+    if (!ledcAttach(BUZZER_PIN, BUZZER_PWM_INITIAL_FREQ_HZ, BUZZER_PWM_RESOLUTION_BITS)) {
+        Serial.println("[ALARM] LEDC attach failed");
+    }
+    setBuzzerTone(0);
 
     currentState = AlarmState::DISARMED;
 
@@ -208,18 +225,23 @@ void alarmLoop() {
                 // Back to ARMED: silence the siren and resume the interval beeps.
                 currentState = AlarmState::ARMED;
                 armedAt = now;
-                setBuzzer(false);
+                setBuzzerTone(0);
 
                 cooldownActive = true;
                 cooldownStartedAt = now;
 
                 publishEvent("siren_timeout");
             }
+            else {
+                // Two-tone siren: alternate high/low every SIREN_TONE_MS.
+                bool high = ((now - triggeredAt) / SIREN_TONE_MS) % 2 == 0;
+                setBuzzerTone(high ? SIREN_HIGH_FREQ_HZ : SIREN_LOW_FREQ_HZ);
+            }
             break;
 
         case AlarmState::ARMED:
             // Non-blocking interval beep: short beep at the start of each interval.
-            setBuzzer((now - armedAt) % ARMED_BEEP_INTERVAL_MS < ARMED_BEEP_MS);
+            setBuzzerTone((now - armedAt) % ARMED_BEEP_INTERVAL_MS < ARMED_BEEP_MS ? ARMED_BEEP_FREQ_HZ : 0);
             break;
 
         case AlarmState::DISARMED:
