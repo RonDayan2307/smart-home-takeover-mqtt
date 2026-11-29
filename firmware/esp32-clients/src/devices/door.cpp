@@ -310,9 +310,15 @@ void doorOnMessage(const char* topic, const uint8_t* payload, unsigned int lengt
     else if (isLockTopic) {
 
         if (payloadEquals(payload, length, "LOCK")) {
-            changeState(isOpen
-                ? DoorState::OPEN_LOCKED
-                : DoorState::CLOSED_LOCKED);
+            // A bolt cannot extend into an open door. Rejecting this keeps
+            // OPEN_LOCKED reachable only by opening a locked door (an intrusion),
+            // so a LOCK command can never set off the alarm.
+            if (isOpen) {
+                publishInfo(getInfo("lock_rejected_door_open").c_str());
+                return;
+            }
+
+            changeState(DoorState::CLOSED_LOCKED);
             return;
         }
         else if (payloadEquals(payload, length, "UNLOCK")) {
