@@ -28,7 +28,7 @@ constexpr uint32_t ARMED_BEEP_INTERVAL_MS = 2000;
 // While triggered the siren alternates between two tones continuously.
 // Safety cap: the siren stops by itself after this long and the alarm
 // returns to ARMED.
-constexpr uint32_t SIREN_TIMEOUT_MS = 60000;
+constexpr uint32_t SIREN_TIMEOUT_MS = 20000;
 
 // After a siren timeout, door alerts are ignored for this long. Otherwise the
 // door (still open and locked) would retrigger the siren within 500 ms.
