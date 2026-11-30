@@ -1,0 +1,15 @@
+[project]
+name = "mqtt-dashboard"
+version = "0.1.0"
+description = "Dashboard and Controller for the MQTT Lab"
+readme = "README.md"
+authors = [
+    { name = "Yoav Levin", email = "yoavlev555@gmail.com" },
+    { name = "Ron Dayan", email = "ronday@post.bgu.ac.il"}
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
