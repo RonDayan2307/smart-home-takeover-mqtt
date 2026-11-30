@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MQTT Lab Dashboard — MOCKUP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0f1419;--panel:#171e26;--panel2:#1e2731;--line:#2b3744;--tx:#e6edf3;--mut:#8b9bab;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:#04111f;border-color:var(--acc);font-weight:600}
+.btn.bad{border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.35;cursor:not-allowed;border-color:var(--line)}
+input,select{background:#0b1015;border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%}
+.hidden{display:none!important}
+.mock-banner{background:#3b2f00;color:#ffd866;text-align:center;font-size:12px;padding:3px}
+/* login */
+#login{display:grid;place-items:center;min-height:90vh}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:28px;width:380px}
+.card h1{margin:0 0 4px;font-size:20px}.sub{color:var(--mut);margin-bottom:18px;font-size:13px}
+.card label{display:block;margin:12px 0 4px;color:var(--mut);font-size:12px}
+.quick{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px;font-size:12px;color:var(--mut)}
+.quick button{margin:3px 3px 0 0;font-size:12px;padding:3px 8px}
+/* app shell */
+#app header{display:flex;align-items:center;gap:18px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{font-weight:700}
+nav{display:flex;gap:4px;flex:1}
+nav button{background:none;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;color:var(--mut)}
+nav button.on{background:var(--panel2);color:var(--tx)}
+.who{display:flex;align-items:center;gap:10px;font-size:13px}
+.pill{border-radius:99px;padding:1px 9px;font-size:11px;border:1px solid var(--line);color:var(--mut)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}.pill.warn{color:var(--warn);border-color:var(--warn)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.dot.off{background:var(--mut)}
+main{padding:18px}
+.tab{display:none}.tab.on{display:block}
+/* canvas */
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:10px;color:var(--mut);font-size:12px}
+#canvas{position:relative;height:620px;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+ background-color:#0c1116;background-image:radial-gradient(#1c2630 1px,transparent 1px);background-size:22px 22px}
+#links{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.broker{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);border-radius:10px;padding:8px 16px;text-align:center;font-size:12px}
+.widget{position:absolute;width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px #0008;user-select:none}
+.widget .hd{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;cursor:grab;border-bottom:1px solid var(--line);font-weight:600}
+.widget .hd:active{cursor:grabbing}
+.widget .bd{padding:10px}
+.widget svg.ico{display:block;margin:0 auto 6px;height:84px}
+.kv{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}.kv b{color:var(--tx);font-weight:500}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.acts .btn{font-size:12px;padding:4px 9px}
+.ro{font-size:11px;color:var(--mut);margin-top:8px;display:flex;gap:6px;align-items:center}
+.denied{background:repeating-linear-gradient(45deg,#0000 0 6px,#ffffff08 6px 12px);text-align:center;color:var(--mut);padding:30px 10px;font-size:12px}
+.more{float:right;font-size:12px;color:var(--acc);cursor:pointer}
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--mut);font-weight:500;font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h3{margin:0 0 10px;font-size:14px}
+.stat{font-size:26px;font-weight:700}.stat small{font-size:12px;color:var(--mut);font-weight:400;display:block}
+.chip{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:0 6px;margin:1px;font:11px ui-monospace,monospace}
+.chip.deny{border-color:var(--bad);color:var(--bad)}
+.log{font:12px/1.6 ui-monospace,Menlo,monospace;background:#0b1015;border:1px solid var(--line);border-radius:8px;padding:10px;height:340px;overflow:auto}
+.log .t{color:var(--mut)}.log .w{color:var(--warn)}.log .e{color:var(--bad)}.log .i{color:var(--acc)}
+.filters{display:flex;gap:8px;margin-bottom:8px}.filters input{max-width:260px}.filters select{max-width:150px}
+/* modal */
+#modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(980px,94vw);max-height:90vh;overflow:auto}
+.dlg .top{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dlg .top h2{margin:0;font-size:17px;flex:1}
+.dlg .body{padding:16px 18px;display:grid;grid-template-columns:260px 1fr;gap:18px}
+.tabs2{display:flex;gap:4px;margin-bottom:10px}.tabs2 button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;cursor:pointer;color:var(--mut)}
+.tabs2 button.on{color:var(--tx);border-color:var(--acc)}
+pre{margin:0;background:#0b1015;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto}
+.note{font-size:12px;color:var(--mut);margin:0 0 12px}
+.notes-box{margin-top:18px;border:1px dashed var(--line);border-radius:8px;padding:10px 14px;color:var(--mut);font-size:12px}
+.sp{height:6px}
+.hist{background:#0b1015;border:1px solid var(--line);border-radius:8px;padding:14px 16px 10px}
+.hl{display:grid;grid-template-columns:150px 1fr 48px;gap:12px;align-items:center;padding:7px 0}
+.hl+.hl{border-top:1px solid #ffffff0d}
+.hl-name{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}
+.hl-name i{width:10px;height:10px;border-radius:3px;flex:none}
+.hl-track{position:relative;height:18px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.hl-track span{position:absolute;top:0;bottom:0;border-radius:3px}
+.hl-track u{position:absolute;top:0;bottom:0;width:1px;background:#ffffff14}
+.hl-meta{font-size:11px;color:var(--mut);text-align:right}
+.hl-axis{border-top:1px solid var(--line)!important;margin-top:4px;padding:6px 0 0}
+.hl-ticks{position:relative;height:14px}
+.hl-ticks em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--mut)}
+.hl-ticks em:first-child{transform:none}.hl-ticks em:last-child{transform:translateX(-100%)}
+.hidden{display:none!important}
+.form{padding:16px 18px}.form label{display:block;margin:12px 0 4px;color:var(--mut);font-size:12px}
+.form .checks{display:flex;flex-direction:column;gap:2px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.form .checks label,.form label.sw{display:flex;gap:8px;align-items:center;margin:2px 0;color:var(--tx);font-size:13px}
+.form input[type=checkbox]{width:auto}
+.frow{display:flex;gap:8px;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.ferr{background:#f8514922;border:1px solid var(--bad);color:var(--bad);border-radius:6px;padding:6px 10px;font-size:12px}
+.aclrow{display:flex;gap:6px;margin-bottom:6px}.aclrow select{max-width:190px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:60px}.bars i{flex:1;background:var(--acc);opacity:.7;border-radius:2px 2px 0 0}
+</style>
+</head>
+<body>
+<div class="mock-banner">MOCKUP — static, fake data. Nothing here talks to the broker. Log in as any user to see how the UI changes with the role.</div>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+ <div class="card">
+  <h1>🔐 MQTT Lab Dashboard</h1>
+  <div class="sub">Sign in with your broker (Dynamic Security) account</div>
+  <label>Username</label><input id="u" value="household-owner">
+  <label>Password</label><input id="p" type="password" value="••••••••">
+  <div style="margin-top:16px"><button class="btn pri" style="width:100%" onclick="doLogin(u.value)">Sign in</button></div>
+  <div id="loginerr" class="hidden" style="color:var(--bad);margin-top:8px;font-size:12px">Invalid username or password</div>
+  <div class="quick">Mockup shortcut — log in as:<br>
+   <button class="btn" onclick="doLogin('labadmin')">labadmin</button>
+   <button class="btn" onclick="doLogin('household-owner')">household-owner</button>
+   <button class="btn" onclick="doLogin('household-viewer')">household-viewer</button>
+   <button class="btn" onclick="doLogin('guest')">guest</button>
+   <button class="btn" onclick="doLogin('stranger')">stranger</button>
+  </div>
+ </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+ <header>
+  <span class="logo" style="display:flex;align-items:center;gap:8px"><svg width="28" height="28" viewBox="0 0 64 64" fill="none" stroke="#58a6ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 30 32 8l24 22"/><path d="M14 26v28h36V26"/><path d="M26 54V40h12v14"/><path d="M24 33a11 11 0 0 1 16 0" stroke-width="3"/><circle cx="32" cy="35.5" r="1.6" fill="#58a6ff" stroke="none"/></svg>MQTT Lab</span>
+  <nav>
+   <button data-tab="lab" class="on" onclick="showTab('lab')">Lab</button>
+   <button data-tab="broker" onclick="showTab('broker')">Broker</button>
+   <button data-tab="admin" id="adminTab" onclick="showTab('admin')">Admin</button>
+  </nav>
+  <div class="who"><span class="pill ok"><span class="dot"></span>broker connected · TLS 8883</span>
+   <span id="whoName"></span><span id="whoRole" class="pill"></span>
+   <button class="btn" onclick="logout()">Log out</button></div>
+ </header>
+ <main>
+
+ <!-- ===== TAB 1: LAB ===== -->
+ <section id="tab-lab" class="tab on">
+  <div class="toolbar">
+   <span>Drag widgets by their title bar to arrange the lab. Layout is saved per user.</span>
+   <span style="flex:1"></span>
+   <button class="btn" onclick="resetLayout()">Reset layout</button>
+   <span class="pill" id="acl-sum"></span>
+  </div>
+  <div id="canvas">
+   <svg id="links"></svg>
+   <div class="broker" id="brokerNode"><b>Mosquitto 2.1.2</b><br>pi5mqttserver.local:8883<br><span class="dot"></span>online</div>
+  </div>
+  <div class="notes-box">
+   <b>How access shows up:</b> the backend logs into the broker <i>as the signed-in user</i>, so the widgets reflect exactly that user's roles —
+   no <code>subscribe</code> ACL = widget shows “no access”; subscribe only = read-only values; <code>publishClientSend</code> on a command topic = its buttons are enabled.
+   Disabled buttons show a tooltip naming the missing topic.
+  </div>
+ </section>
+
+ <!-- ===== TAB 2: BROKER ===== -->
+ <section id="tab-broker" class="tab">
+  <div class="grid3">
+   <div class="panel"><div class="stat">4 / 4<small>devices online</small></div></div>
+   <div class="panel"><div class="stat">9<small>clients connected</small></div></div>
+   <div class="panel"><div class="stat">3.2 <span style="font-size:13px">msg/s</span><small>last 60 s</small></div></div>
+   <div class="panel"><div class="stat" style="color:var(--bad)">2<small>denied attempts (1 h)</small></div></div>
+  </div>
+  <div class="grid2" style="margin-bottom:16px">
+   <div class="panel"><h3>Message rate</h3><div class="bars" id="bars"></div></div>
+   <div class="panel"><h3>Broker health ($SYS)</h3>
+    <div class="kv"><span>Uptime</span><b>3d 04:12</b></div><div class="kv"><span>Subscriptions</span><b>27</b></div>
+    <div class="kv"><span>Retained messages</span><b>6</b></div><div class="kv"><span>Bytes rx / tx</span><b>412 KB / 1.1 MB</b></div>
+    <div class="kv"><span>Server cert expires</span><b class="">2027-11-15 (350 d)</b></div></div>
+  </div>
+  <div class="panel"><h3>Live log <span class="pill ok">streaming</span></h3>
+   <div class="filters"><input placeholder="filter text…" oninput="filterLog(this.value)">
+    <select><option>All levels</option><option>Warnings+</option><option>Errors</option></select>
+    <select><option>All clients</option><option>door</option><option>alarm</option><option>led</option><option>buzzer</option></select>
+    <button class="btn">⏸ Pause</button><button class="btn">⬇ Export</button></div>
+   <div class="log" id="blog"></div>
+   <p class="note" style="margin-top:8px">Sources: Mosquitto log file (connects, auth failures, ACL denials) + <code>$SYS/#</code> + a wildcard message tap. Needs an extra read-only “monitor” role — only shown to labadmin / owner.</p></div>
+ </section>
+
+ <!-- ===== TAB 3: ADMIN ===== -->
+ <section id="tab-admin" class="tab">
+  <p class="note">Visible only to <b>labadmin</b>. Backed by <code>$CONTROL/dynamic-security/v1</code> (same calls as <code>mosquitto_ctrl dynsec</code>). Every change is written to an audit trail.</p>
+  <div class="grid2">
+   <div class="panel"><h3>Clients (users) <button class="btn pri more" style="color:#04111f" onclick="clientForm()">+ New client</button></h3>
+    <table><thead><tr><th>Username</th><th>Roles</th><th>Status</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+   <div class="panel"><h3>Roles <button class="btn pri more" style="color:#04111f" onclick="roleForm()">+ New role</button></h3>
+    <table><thead><tr><th>Role</th><th>ACLs</th><th>Clients</th><th></th></tr></thead><tbody id="roleRows"></tbody></table></div>
+  </div>
+  <div class="panel" style="margin-top:16px" id="roleDetail"></div>
+  <div class="panel" style="margin-top:16px"><h3>Default ACL access</h3>
+   <p class="note">Applied when no role ACL matches. All four are <b>deny</b> (default-deny).</p>
+   <table><tbody>
+    <tr><td><span class="chip">publishClientSend</span></td><td style="text-align:right"><span class="pill bad">deny</span></td></tr>
+    <tr><td><span class="chip">publishClientReceive</span></td><td style="text-align:right"><span class="pill bad">deny</span></td></tr>
+    <tr><td><span class="chip">subscribe</span></td><td style="text-align:right"><span class="pill bad">deny</span></td></tr>
+    <tr><td><span class="chip">unsubscribe</span></td><td style="text-align:right"><span class="pill bad">deny</span></td></tr>
+   </tbody></table></div>
+ </section>
+ </main>
+</div>
+
+<!-- ============ DEVICE MODAL ============ -->
+<div id="modal" class="hidden" onclick="if(event.target===this)closeModal()">
+ <div class="dlg" id="dlg"></div>
+</div>
+<div id="modal2" class="hidden" style="position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:60" onclick="if(event.target===this)closeForm()">
+ <div class="dlg" id="dlg2" style="width:min(680px,94vw)"></div>
+</div>
+
+<script>
+/* ---------------- data (mirrors scripts/dynsec-bootstrap.sh) ---------------- */
+const USERS={
+ 'labadmin':{role:'dynsec admin',pub:['*'],sub:['*'],admin:true,monitor:true},
+ 'household-owner':{role:'household-owner',monitor:true,
+  sub:['led/info','buzzer/info','alarm/info','door/info','door/alert'],
+  pub:['led/actions','buzzer/actions','alarm/actions','door/position','door/lock']},
+ 'household-viewer':{role:'household-viewer',sub:['led/info','buzzer/info','alarm/info','door/info','door/alert'],pub:[]},
+ 'guest':{role:'household-guest',sub:['door/info'],pub:['door/position']},
+ 'stranger':{role:'(no role)',sub:[],pub:[]}
+};
+const has=(list,t)=>list.includes('*')||list.includes(t);
+let me=null;
+
+const ICON={
+ door:(open,locked)=>`<svg class="ico" viewBox="0 0 100 84"><rect x="22" y="4" width="56" height="78" rx="2" fill="none" stroke="#8b9bab" stroke-width="3"/>
+  ${open?`<polygon points="26,8 26,80 52,74 52,14" fill="#58a6ff55" stroke="#58a6ff" stroke-width="2"/><circle cx="48" cy="44" r="2.5" fill="#58a6ff"/>`
+        :`<rect x="26" y="8" width="48" height="72" fill="#2b3744" stroke="#8b9bab"/><circle cx="66" cy="46" r="3" fill="#e6edf3"/>`}
+  <g transform="translate(78,6)"><rect x="-9" y="6" width="18" height="14" rx="2" fill="${locked?'#f85149':'#3fb950'}"/>
+  <path d="M-5 6 V1 a5 5 0 0 1 10 0 V6" fill="none" stroke="${locked?'#f85149':'#3fb950'}" stroke-width="2.4" ${locked?'':'transform="translate(5,-3) rotate(20)"'}/></g></svg>`,
+ alarm:(armed,ringing)=>`<svg class="ico" viewBox="0 0 100 84"><path d="M25 62 a25 25 0 0 1 50 0 z" fill="${ringing?'#f85149':armed?'#d29922':'#2b3744'}" stroke="#8b9bab" stroke-width="2.5"/>
+  <rect x="18" y="62" width="64" height="8" rx="2" fill="#8b9bab"/><rect x="46" y="28" width="8" height="8" rx="1" fill="#0f1419" opacity=".5"/>
+  ${ringing?`<path d="M10 40 q-6 10 0 20 M90 40 q6 10 0 20 M4 34 q-10 16 0 32 M96 34 q10 16 0 32" stroke="#f85149" stroke-width="3" fill="none"/>`:''}</svg>`,
+ led:(on)=>`<svg class="ico" viewBox="0 0 100 84"><circle cx="50" cy="34" r="${on?30:0}" fill="#d2992233"/><path d="M36 50 V30 a14 14 0 0 1 28 0 V50 z" fill="${on?'#ffd866':'#2b3744'}" stroke="#8b9bab" stroke-width="2.5"/>
+  <rect x="32" y="50" width="36" height="5" fill="#8b9bab"/><line x1="42" y1="55" x2="42" y2="74" stroke="#8b9bab" stroke-width="3"/><line x1="58" y1="55" x2="58" y2="70" stroke="#8b9bab" stroke-width="3"/></svg>`,
+ buzzer:(on)=>`<svg class="ico" viewBox="0 0 100 84"><circle cx="50" cy="42" r="26" fill="${on?'#d29922':'#2b3744'}" stroke="#8b9bab" stroke-width="2.5"/><circle cx="50" cy="42" r="6" fill="#0f1419"/>
+  ${on?`<path d="M84 28 q8 14 0 28 M92 20 q14 22 0 44" stroke="#d29922" stroke-width="3" fill="none"/>`:''}</svg>`
+};
+
+const DEV={
+ door:{name:'Door',x:70,y:150,state:{door:'closed',lock:'unlocked',led_ready:true},sub:'door/info',alert:'door/alert',
+  acts:[{l:'Open',t:'door/position',p:'open'},{l:'Close',t:'door/position',p:'close'},{l:'Lock',t:'door/lock',p:'lock'},{l:'Unlock',t:'door/lock',p:'unlock'}]},
+ alarm:{name:'Alarm',x:380,y:290,state:{state:'DISARMED'},sub:'alarm/info',
+  acts:[{l:'Arm',t:'alarm/actions',p:'arm'},{l:'Disarm',t:'alarm/actions',p:'disarm'}]},
+ led:{name:'LED',x:700,y:150,state:{state:'OFF'},sub:'led/info',
+  acts:[{l:'On',t:'led/actions',p:'on'},{l:'Off',t:'led/actions',p:'off'},{l:'Toggle',t:'led/actions',p:'toggle'}]},
+ buzzer:{name:'Buzzer',x:700,y:400,state:{state:'OFF'},sub:'buzzer/info',
+  acts:[{l:'On',t:'buzzer/actions',p:'on'},{l:'Beep',t:'buzzer/actions',p:'beep'},{l:'Off',t:'buzzer/actions',p:'off'}]}
+};
+const pos={};Object.keys(DEV).forEach(k=>pos[k]={x:DEV[k].x,y:DEV[k].y});
+
+/* ---------------- login ---------------- */
+function doLogin(name){
+ if(!USERS[name]){loginerr.classList.remove('hidden');return}
+ me=name;const U=USERS[me];
+ login.classList.add('hidden');app.classList.remove('hidden');
+ whoName.textContent=me;whoRole.textContent=U.role;
+ adminTab.classList.toggle('hidden',!U.admin);
+ document.querySelector('[data-tab=broker]').classList.toggle('hidden',!U.monitor);
+ showTab('lab');renderCanvas();renderAdmin();seedLog();
+ const n=Object.values(DEV).filter(d=>has(U.sub,d.sub)).length;
+ document.getElementById('acl-sum').textContent=`${n}/4 devices visible · ${U.pub.includes('*')?'all':U.pub.length} command topics`;
+}
+function logout(){app.classList.add('hidden');login.classList.remove('hidden');loginerr.classList.add('hidden')}
+function showTab(t){
+ document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='tab-'+t));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ if(t==='lab')drawLinks();
+}
+
+/* ---------------- lab canvas ---------------- */
+function renderCanvas(){
+ const U=USERS[me];
+ canvas.querySelectorAll('.widget').forEach(w=>w.remove());
+ for(const [id,d] of Object.entries(DEV)){
+  const canSee=has(U.sub,d.sub);
+  const w=document.createElement('div');w.className='widget';w.id='w-'+id;
+  w.style.left=pos[id].x+'px';w.style.top=pos[id].y+'px';
+  let body;
+  if(!canSee){
+   body=`<div class="denied">🚫 No access<br>needs <span class="chip">smarthome/${d.sub}</span></div>`;
+  }else{
+   const s=d.state;let ico,kv;
+   if(id==='door'){ico=ICON.door(s.door==='open',s.lock==='locked');kv=`<div class="kv"><span>Position</span><b>${s.door}</b></div><div class="kv"><span>Lock</span><b>${s.lock}</b></div>`}
+   if(id==='alarm'){ico=ICON.alarm(s.state==='ARMED',s.state==='ALARM');kv=`<div class="kv"><span>State</span><b>${s.state}</b></div>`}
+   if(id==='led'){ico=ICON.led(s.state==='ON');kv=`<div class="kv"><span>State</span><b>${s.state}</b></div>`}
+   if(id==='buzzer'){ico=ICON.buzzer(s.state==='ON');kv=`<div class="kv"><span>State</span><b>${s.state}</b></div>`}
+   const btns=d.acts.map(a=>{const ok=has(U.pub,a.t);
+     return `<button class="btn" ${ok?'':`disabled title="Missing publish ACL on smarthome/${a.t}"`} onclick="act('${id}','${a.p}')">${a.l}</button>`}).join('');
+   const canAny=d.acts.some(a=>has(U.pub,a.t));
+   body=`${ico}${kv}<div class="kv"><span>Last seen</span><b>2 s ago</b></div>
+    ${canAny?'':'<div class="ro">👁 read-only</div>'}<div class="acts">${btns}</div>`;
+  }
+  w.innerHTML=`<div class="hd" onmousedown="drag(event,'${id}')"><span>${d.name}</span>
+    <span>${canSee?'<span class="pill ok"><span class="dot"></span>online</span>':'<span class="pill">locked</span>'}
+    <a class="more" style="float:none;margin-left:6px" onclick="openDevice('${id}')" title="Details">⤢</a></span></div><div class="bd">${body}</div>`;
+  canvas.appendChild(w);
+ }
+ drawLinks();
+}
+function act(id,p){
+ const d=DEV[id];
+ if(id==='door'){
+  if(p==='open'){if(d.state.lock==='locked'){alert('Door is locked → device publishes door/alert (armed alarm would ring). Try Unlock first.');DEV.alarm.state.state==='ARMED'&&(DEV.alarm.state.state='ALARM')}else d.state.door='open'}
+  if(p==='close')d.state.door='closed';
+  if(p==='lock'){if(d.state.door==='open')alert('Rejected: door is open (device refuses lock).');else d.state.lock='locked'}
+  if(p==='unlock')d.state.lock='unlocked';
+ }else if(id==='alarm'){d.state.state=p==='arm'?'ARMED':'DISARMED'}
+ else if(p==='toggle')d.state.state=d.state.state==='ON'?'OFF':'ON';
+ else if(p==='beep'){d.state.state='ON';setTimeout(()=>{d.state.state='OFF';renderCanvas()},1500)}
+ else d.state.state=p.toUpperCase();
+ pushLog('i',`PUBLISH smarthome/… ${id} ← "${p}" by ${me}`);
+ renderCanvas();
+}
+function drawLinks(){
+ const L=document.getElementById('links');const b=brokerNode.getBoundingClientRect(),c=canvas.getBoundingClientRect();
+ if(!c.width)return;const bx=b.left-c.left+b.width/2,by=b.top-c.top+b.height;
+ L.innerHTML=Object.keys(DEV).map(id=>{const w=document.getElementById('w-'+id);if(!w)return'';
+  const x=pos[id].x+115,y=pos[id].y;
+  return `<path d="M${bx} ${by} C ${bx} ${by+80}, ${x} ${y-80}, ${x} ${y}" stroke="#2f81f7" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>`}).join('');
+}
+function drag(e,id){
+ const w=document.getElementById('w-'+id),sx=e.clientX,sy=e.clientY,ox=pos[id].x,oy=pos[id].y;
+ const mv=ev=>{pos[id].x=Math.max(0,Math.min(canvas.clientWidth-230,ox+ev.clientX-sx));pos[id].y=Math.max(60,Math.min(canvas.clientHeight-60,oy+ev.clientY-sy));
+  w.style.left=pos[id].x+'px';w.style.top=pos[id].y+'px';drawLinks()};
+ const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up)};
+ addEventListener('mousemove',mv);addEventListener('mouseup',up);e.preventDefault();
+}
+function resetLayout(){Object.keys(DEV).forEach(k=>pos[k]={x:DEV[k].x,y:DEV[k].y});renderCanvas()}
+addEventListener('resize',drawLinks);
+
+/* ---------------- device modal ---------------- */
+let mTab='m-ev';
+const tabCls=(id)=>id===mTab?'':' hidden';
+function openDevice(id,keepTab){
+ if(!keepTab)mTab='m-ev';
+ const d=DEV[id],U=USERS[me];
+ const pubTopics=[...new Set(d.acts.map(a=>a.t))].filter(t=>has(U.pub,t));
+ if(!has(U.sub,d.sub)){alert('No subscribe access to smarthome/'+d.sub);return}
+ const topics=[
+  {t:'smarthome/'+d.sub,dir:'sub',acl:'subscribe + publishClientReceive'},
+  ...(d.alert?[{t:'smarthome/'+d.alert,dir:'sub',acl:'subscribe + publishClientReceive'}]:[]),
+  ...d.acts.map(a=>a.t).filter((v,i,a)=>a.indexOf(v)===i).map(t=>({t:'smarthome/'+t,dir:'pub',acl:'publishClientSend'}))];
+ const rows=topics.map(x=>{const short=x.t.replace('smarthome/','');const ok=x.dir==='sub'?has(U.sub,short):has(U.pub,short);
+  return `<tr><td><span class="chip ${ok?'':'deny'}">${x.t}</span></td><td>${x.dir==='sub'?'← read':'→ write'}</td><td>${x.acl}</td><td>${ok?'<span class="pill ok">allowed</span>':'<span class="pill bad">denied</span>'}</td></tr>`}).join('');
+ dlg.innerHTML=`
+  <div class="top"><h2>${d.name} <span class="pill ok"><span class="dot"></span>online</span></h2><span class="pill">client: ${id}-A4:CF:12:…</span><button class="btn" onclick="closeModal()">✕</button></div>
+  <div class="body"><div>${d.name==='Door'?ICON.door(d.state.door==='open',d.state.lock==='locked'):id==='alarm'?ICON.alarm(d.state.state==='ARMED',d.state.state==='ALARM'):id==='led'?ICON.led(d.state.state==='ON'):ICON.buzzer(d.state.state==='ON')}
+   <div class="sp"></div>${Object.entries(d.state).map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}
+   <div class="kv"><span>Uptime</span><b>1d 07:44</b></div><div class="kv"><span>Wi-Fi RSSI</span><b>-58 dBm</b></div><div class="kv"><span>Last will</span><b>offline</b></div>
+   <div class="acts" style="margin-top:12px">${d.acts.map(a=>`<button class="btn" ${has(U.pub,a.t)?'':'disabled'} onclick="act('${id}','${a.p}');openDevice('${id}',true)">${a.l}</button>`).join('')}</div></div>
+  <div><div class="tabs2">${[['m-ev','Event log'],['m-tp','Topics &amp; ACL'],['m-raw','Raw payloads'],['m-hist','State history']].map(([k,l])=>`<button class="${k===mTab?'on':''}" onclick="mt(this,'${k}')">${l}</button>`).join('')}</div>
+   <div id="m-ev" class="mp${tabCls('m-ev')}"><div class="log" style="height:300px">${devLog(id)}</div></div>
+   <div id="m-tp" class="mp${tabCls('m-tp')}"><p class="note">What <b>${me}</b> may do with this device's topics (from the broker's role ACLs):</p>
+     <table><thead><tr><th>Topic</th><th>Dir</th><th>ACL type</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <div id="m-raw" class="mp${tabCls('m-raw')}"><pre>smarthome/${d.sub}  QoS1 retain=no\n${JSON.stringify({event:'get_info',...d.state},null,2)}</pre><div class="sp"></div>
+     <h4 style="margin:12px 0 6px">Publish custom payload</h4>
+     ${pubTopics.length?`<p class="note" style="margin-bottom:6px">Pick one or more topics (only those you have publish access to):</p>
+      <div id="pubTopics" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">${pubTopics.map((t,i)=>`<label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" ${i===0?'checked':''} value="smarthome/${t}"><span class="chip">smarthome/${t}</span></label>`).join('')}</div>
+      <div class="acts" style="margin-top:0"><input id="pubPayload" placeholder='payload, e.g. lock' style="max-width:300px">
+       <select id="pubQos" style="max-width:90px"><option>QoS 0</option><option selected>QoS 1</option><option>QoS 2</option></select>
+       <button class="btn pri" onclick="pubCustom('${id}')">Publish</button></div>`
+     :`<div class="ro">👁 No publish access to any of this device's command topics.</div>`}</div>
+   <div id="m-hist" class="mp${tabCls('m-hist')}"><p class="note">Timeline of state changes (last 24 h) — one lane per valid state</p>${histLanes(id)}</div>
+  </div></div>`;
+ modal.classList.remove('hidden');
+}
+function pubCustom(id){
+ const ts=[...document.querySelectorAll('#pubTopics input:checked')].map(c=>c.value),p=pubPayload.value;
+ if(!ts.length){alert('Select at least one topic');return}
+ ts.forEach(t=>pushLog('i',`PUBLISH ${t} ← "${p}" (custom) by ${me}`));
+ alert(`Mock: would publish "${p}" to:\n`+ts.join('\n'));
+}
+/* valid states per device → one lane each. segs = [start,end] in hours ago (24→0) */
+const STATES={
+ door:[['Closed · Unlocked','#58a6ff',[[24,19],[17,9],[7,3]]],['Closed · Locked','#f85149',[[19,17],[3,0]]],['Open','#3fb950',[[9,7]]]],
+ alarm:[['Disarmed','#8b9bab',[[24,14],[6,0]]],['Armed','#d29922',[[14,9],[9,6]]],['Alarm (ringing)','#f85149',[[9,8.8]]]],
+ led:[['OFF','#8b9bab',[[24,20],[16,10],[6,0]]],['ON','#ffd866',[[20,16],[10,6]]]],
+ buzzer:[['OFF','#8b9bab',[[24,12],[11.9,0]]],['ON','#d29922',[[12,11.9]]]]
+};
+function histLanes(id){
+ const pct=h=>(24-h)/24*100;
+ const ticks=[24,18,12,6,0];
+ const lanes=STATES[id].map(([n,c,segs])=>{
+  const total=segs.reduce((s,[a,b])=>s+(a-b),0);
+  return `<div class="hl"><div class="hl-name"><i style="background:${c}"></i>${n}</div>
+   <div class="hl-track">${ticks.slice(1,-1).map(t=>`<u style="left:${pct(t)}%"></u>`).join('')}
+    ${segs.map(([a,b])=>`<span style="left:${pct(a)}%;width:max(3px,${pct(b)-pct(a)}%);background:${c}" title="${n}: ${a}h → ${b}h ago"></span>`).join('')}</div>
+   <div class="hl-meta">${total.toFixed(total%1?1:0)} h</div></div>`}).join('');
+ return `<div class="hist">${lanes}
+  <div class="hl hl-axis"><div class="hl-name"></div><div class="hl-ticks">${ticks.map(t=>`<em style="left:${pct(t)}%">${t?'-'+t+'h':'now'}</em>`).join('')}</div><div class="hl-meta"></div></div></div>`;
+}
+function mt(btn,id){mTab=id;btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+ document.querySelectorAll('.mp').forEach(e=>e.classList.toggle('hidden',e.id!==id))}
+function closeModal(){modal.classList.add('hidden')}
+function devLog(id){
+ return [['10:42:07','i',`smarthome/${id}/info  {"event":"connected","state":"OFF"}`],['10:44:13','i',`smarthome/${id}/… ← command by household-owner`],
+ ['10:44:13','i',`smarthome/${id}/info  {"event":"state_commanded"}`],['10:51:30','w',`smarthome/${id}/info  {"event":"invalid_command"}`],
+ ['11:02:55','e','ACL denied: client "stranger" publish on smarthome/'+id+'/…']].map(r=>`<div><span class="t">${r[0]}</span> <span class="${r[1]}">${r[2]}</span></div>`).join('');
+}
+
+/* ---------------- broker tab ---------------- */
+const bars=document.getElementById('bars');for(let i=0;i<40;i++)bars.innerHTML+=`<i style="height:${8+Math.random()*52}px"></i>`;
+const samples=[
+ ['i','New client connected from 192.168.0.41 as door-A4CF12 (u \'door\')'],
+ ['i','Received PUBLISH from household-owner (smarthome/door/lock, 6 bytes)'],
+ ['i','Sending PUBLISH to door-A4CF12 (smarthome/door/lock)'],
+ ['w','Client alarm-7B21EE closed its connection (keepalive timeout)'],
+ ['e','Denied PUBLISH from stranger (smarthome/alarm/actions) — no ACL match'],
+ ['e','Cannot connect: bad username or password from 192.168.0.77'],
+ ['i','$SYS/broker/clients/connected = 9'],
+ ['i','Received PUBLISH from led-0C99AA (smarthome/led/info, 38 bytes)']];
+function pushLog(c,m){const el=document.getElementById('blog');const t=new Date().toTimeString().slice(0,8);
+ el.insertAdjacentHTML('beforeend',`<div><span class="t">${t}</span> <span class="${c}">${m}</span></div>`);el.scrollTop=1e9}
+function seedLog(){document.getElementById('blog').innerHTML='';samples.forEach(s=>pushLog(s[0],s[1]))}
+setInterval(()=>{if(me&&document.getElementById('tab-broker').classList.contains('on')){const s=samples[Math.floor(Math.random()*samples.length)];pushLog(s[0],s[1])}},1800);
+function filterLog(q){document.querySelectorAll('#blog div').forEach(d=>d.style.display=d.textContent.toLowerCase().includes(q.toLowerCase())?'':'none')}
+
+/* ---------------- admin tab ---------------- */
+/* mutable in-memory admin data (mirrors dynsec-bootstrap.sh) */
+const ACL_TYPES=['publishClientSend','publishClientReceive','subscribeLiteral','subscribePattern','unsubscribeLiteral','unsubscribePattern'];
+const sub2=(t)=>[{type:'subscribeLiteral',topic:t,allow:true,prio:10},{type:'publishClientReceive',topic:t,allow:true,prio:10}];
+const pub1=(t)=>({type:'publishClientSend',topic:t,allow:true,prio:10});
+const INFO=['led','buzzer','alarm','door'].map(d=>`smarthome/${d}/info`).concat('smarthome/door/alert');
+const ROLES={
+ 'dynsec-admin':[pub1('$CONTROL/dynamic-security/v1'),...sub2('$CONTROL/dynamic-security/v1/response')],
+ 'led-device':[...sub2('smarthome/led/actions'),pub1('smarthome/led/info')],
+ 'buzzer-device':[...sub2('smarthome/buzzer/actions'),pub1('smarthome/buzzer/info')],
+ 'door-device':[...sub2('smarthome/door/position'),...sub2('smarthome/door/lock'),pub1('smarthome/door/info'),pub1('smarthome/door/alert')],
+ 'alarm-device':[...sub2('smarthome/alarm/actions'),...sub2('smarthome/door/alert'),pub1('smarthome/alarm/info')],
+ 'household-viewer':INFO.flatMap(sub2),
+ 'household-guest':[pub1('smarthome/door/position'),...sub2('smarthome/door/info')],
+ 'household-owner':[...INFO.flatMap(sub2),...['led/actions','buzzer/actions','alarm/actions','door/position','door/lock'].map(t=>pub1('smarthome/'+t))]
+};
+const CLIENTS=[
+ {u:'labadmin',roles:['dynsec-admin'],active:true},{u:'household-owner',roles:['household-owner'],active:true},
+ {u:'household-viewer',roles:['household-viewer'],active:true},{u:'guest',roles:['household-guest'],active:true},
+ {u:'stranger',roles:[],active:true},{u:'door',roles:['door-device'],active:true},{u:'alarm',roles:['alarm-device'],active:true},
+ {u:'led',roles:['led-device'],active:true},{u:'buzzer',roles:['buzzer-device'],active:false}];
+let selRole='household-guest';
+function renderAdmin(){
+ clientRows.innerHTML=CLIENTS.map(c=>`<tr><td>${c.u}</td><td>${c.roles.length?c.roles.map(r=>`<span class="chip">${r}</span>`).join(''):'<span style="color:var(--mut)">—</span>'}</td>
+  <td><span class="pill ${c.active?'ok':''}">${c.active?'active':'inactive'}</span></td>
+  <td style="white-space:nowrap"><button class="btn" onclick="clientForm('${c.u}')">Edit</button></td></tr>`).join('');
+ roleRows.innerHTML=Object.entries(ROLES).map(([n,a])=>`<tr><td><a style="color:var(--acc);cursor:pointer" onclick="roleDet('${n}')">${n}</a></td><td>${a.length}</td><td>${CLIENTS.filter(c=>c.roles.includes(n)).length}</td><td><button class="btn" onclick="roleDet('${n}')">ACLs</button></td></tr>`).join('');
+ roleDet(ROLES[selRole]?selRole:Object.keys(ROLES)[0]);
+}
+function roleDet(r){
+ selRole=r;
+ const rows=ROLES[r].map((a,i)=>`<tr><td><span class="chip">${a.type}</span></td><td><span class="chip">${a.topic}</span></td><td><span class="pill ${a.allow?'ok':'bad'}">${a.allow?'allow':'deny'}</span></td><td>${a.prio}</td><td><button class="btn bad" onclick="delAcl('${r}',${i})">Remove</button></td></tr>`).join('');
+ roleDetail.innerHTML=`<h3>Role: ${r} <span class="more" style="display:flex;gap:6px;float:right"><button class="btn" onclick="roleForm('${r}')">Edit role</button><button class="btn bad" onclick="delRole('${r}')">Delete role</button></span></h3>
+  <table><thead><tr><th>ACL type</th><th>Topic</th><th>Access</th><th>Priority</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan=5 style="color:var(--mut)">No ACLs — this role grants nothing.</td></tr>'}</tbody></table>`;
+}
+function delAcl(r,i){ROLES[r].splice(i,1);renderAdmin()}
+function delRole(r){if(!confirm(`Delete role ${r}? It will be removed from all clients.`))return;delete ROLES[r];CLIENTS.forEach(c=>c.roles=c.roles.filter(x=>x!==r));renderAdmin()}
+function closeForm(){modal2.classList.add('hidden')}
+
+/* ---- Create / edit client ---- */
+function clientForm(name){
+ const c=name?CLIENTS.find(x=>x.u===name):{u:'',roles:[],active:true};
+ dlg2.innerHTML=`<div class="top"><h2>${name?'Edit client '+name:'New client'}</h2><button class="btn" onclick="closeForm()">✕</button></div>
+ <div class="form"><div id="fErr" class="ferr hidden"></div>
+  <label>Username</label><input id="fUser" value="${c.u}" ${name?'disabled':''} placeholder="e.g. lab-tech-1">
+  <label>Password ${name?'<span style="color:var(--mut)">(leave blank to keep current)</span>':''}</label><input id="fPw" type="password" placeholder="${name?'••••••••':'min 12 characters'}">
+  <label>Client ID <span style="color:var(--mut)">(optional — leave blank to allow any, as devices use &lt;prefix&gt;-&lt;MAC&gt;)</span></label><input id="fCid">
+  <label>Roles <span style="color:var(--mut)">(lower number = higher priority; order = priority)</span></label>
+  <div class="checks">${Object.keys(ROLES).map(r=>`<label><input type="checkbox" value="${r}" ${c.roles.includes(r)?'checked':''}> <span class="chip">${r}</span> <span style="color:var(--mut)">${ROLES[r].length} ACLs</span></label>`).join('')}</div>
+  <label>Status</label>
+  <label class="sw"><input type="checkbox" id="fActive" ${c.active?'checked':''}> Active <span style="color:var(--mut)">(inactive clients cannot connect to the broker)</span></label>
+  <div class="frow">${name?`<button class="btn bad" onclick="delClient('${name}')">Delete client</button>`:''}<span style="flex:1"></span><button class="btn" onclick="closeForm()">Cancel</button><button class="btn pri" onclick="saveClient('${name||''}')">${name?'Save changes':'Create client'}</button></div></div>`;
+ modal2.classList.remove('hidden');
+}
+function saveClient(orig){
+ const u=fUser.value.trim(),pw=fPw.value,roles=[...dlg2.querySelectorAll('.checks input:checked')].map(i=>i.value),act=fActive.checked;
+ const err=m=>{fErr.textContent=m;fErr.classList.remove('hidden')};
+ if(!/^[\w.-]{2,}$/.test(u))return err('Username: letters, digits, . _ - (min 2 chars)');
+ if(!orig&&CLIENTS.some(c=>c.u===u))return err('A client named "'+u+'" already exists');
+ if(!orig&&pw.length<12)return err('Password must be at least 12 characters');
+ if(orig){const c=CLIENTS.find(x=>x.u===orig);c.roles=roles;c.active=act}else CLIENTS.push({u,roles,active:act});
+ closeForm();renderAdmin();
+}
+function delClient(n){if(!confirm('Delete client '+n+'?'))return;CLIENTS.splice(CLIENTS.findIndex(c=>c.u===n),1);closeForm();renderAdmin()}
+
+/* ---- Create / edit role (with ACL rows) ---- */
+let formAcls=[];
+function roleForm(name){
+ formAcls=name?ROLES[name].map(a=>({...a})):[];
+ dlg2.innerHTML=`<div class="top"><h2>${name?'Edit role '+name:'New role'}</h2><button class="btn" onclick="closeForm()">✕</button></div>
+ <div class="form"><div id="fErr" class="ferr hidden"></div>
+  <label>Role name</label><input id="fRole" value="${name||''}" ${name?'disabled':''} placeholder="e.g. lab-technician">
+  <label>ACLs</label><div id="aclRows"></div>
+  <button class="btn" style="margin-top:8px" onclick="addAclRow()">+ Add ACL</button>
+  <p class="note" style="margin-top:10px">Default access is <b>deny</b>. To let a client <i>receive</i> from a topic, add both <code>subscribeLiteral</code> and <code>publishClientReceive</code>.</p>
+  <div class="frow"><span style="flex:1"></span><button class="btn" onclick="closeForm()">Cancel</button><button class="btn pri" onclick="saveRole('${name||''}')">${name?'Save changes':'Create role'}</button></div></div>`;
+ drawAclRows();modal2.classList.remove('hidden');
+}
+function drawAclRows(){
+ aclRows.innerHTML=formAcls.map((a,i)=>`<div class="aclrow">
+  <select onchange="formAcls[${i}].type=this.value">${ACL_TYPES.map(t=>`<option ${t===a.type?'selected':''}>${t}</option>`).join('')}</select>
+  <input value="${a.topic}" placeholder="smarthome/door/info  (+ and # wildcards allowed)" oninput="formAcls[${i}].topic=this.value">
+  <select onchange="formAcls[${i}].allow=this.value==='allow'" style="max-width:80px"><option ${a.allow?'selected':''}>allow</option><option ${a.allow?'':'selected'}>deny</option></select>
+  <input type="number" value="${a.prio}" title="priority" style="max-width:64px" oninput="formAcls[${i}].prio=+this.value">
+  <button class="btn bad" onclick="formAcls.splice(${i},1);drawAclRows()">✕</button></div>`).join('')||'<div style="color:var(--mut);font-size:12px">No ACLs yet.</div>';
+}
+function addAclRow(){formAcls.push({type:'subscribeLiteral',topic:'',allow:true,prio:10});drawAclRows()}
+function saveRole(orig){
+ const n=(orig||fRole.value).trim();
+ const err=m=>{fErr.textContent=m;fErr.classList.remove('hidden')};
+ if(!/^[\w.-]{2,}$/.test(n))return err('Role name: letters, digits, . _ - (min 2 chars)');
+ if(!orig&&ROLES[n])return err('Role "'+n+'" already exists');
+ if(formAcls.some(a=>!a.topic.trim()))return err('Every ACL needs a topic');
+ ROLES[n]=formAcls.map(a=>({...a,topic:a.topic.trim()}));selRole=n;closeForm();renderAdmin();
+}
+</script>
+</body>
+</html>
