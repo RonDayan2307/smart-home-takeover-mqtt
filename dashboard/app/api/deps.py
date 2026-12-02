@@ -4,15 +4,23 @@ from fastapi import Depends, HTTPException, Request
 
 from app.mqtt.auth import BrokerUnavailable
 from app.mqtt.dynsec import DynsecError, DynsecNotConfigured
+from app.services import sessions
 from app.services.permissions import Access, PermissionLookupError, Permissions, get_permissions
+from app.services.sessions import UserSession
 
 
-def current_user(request: Request) -> str:
-    """Return the logged-in username from the session cookie, or raise 401."""
-    username = request.session.get("username")
-    if not username:
+def current_session(request: Request) -> UserSession:
+    """Return the server-side session for the session cookie, or raise 401."""
+    session = sessions.get(request.session.get("sid"))
+    if session is None:
+        request.session.clear()  # drop a stale or forged cookie
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return username
+    return session
+
+
+def current_user(session: Annotated[UserSession, Depends(current_session)]) -> str:
+    """Return the logged-in username."""
+    return session.username
 
 
 async def current_permissions(

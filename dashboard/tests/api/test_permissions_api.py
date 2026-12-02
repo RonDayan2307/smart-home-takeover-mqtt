@@ -4,28 +4,7 @@ from fastapi import HTTPException
 from app.api.deps import require_access
 from app.mqtt.auth import BrokerUnavailable
 from app.mqtt.dynsec import DynsecNotConfigured
-from app.services.permissions import Acl, PermissionLookupError, Permissions
-
-GUEST = Permissions(
-    username="guest",
-    roles=["guest"],
-    groups=[],
-    default_acl={"publishClientSend": False, "publishClientReceive": False, "subscribe": False},
-    acls=[
-        Acl(acltype="publishClientSend", topic="home/door/position", priority=10, allow=True),
-        Acl(acltype="subscribeLiteral", topic="home/door/info", priority=10, allow=True),
-        Acl(acltype="publishClientReceive", topic="home/door/info", priority=10, allow=True),
-    ],
-)
-
-
-@pytest.fixture
-def as_guest(monkeypatch):
-    async def fake(username):
-        assert username == "guest"
-        return GUEST
-
-    monkeypatch.setattr("app.api.deps.get_permissions", fake)
+from app.services.permissions import PermissionLookupError
 
 
 def test_permissions_require_login(client):
@@ -84,10 +63,10 @@ def test_lookup_failures_map_to_http_errors(client, login, monkeypatch, error, s
     assert client.get("/api/permissions").status_code == status
 
 
-def test_require_access_allows_and_forbids():
+def test_require_access_allows_and_forbids(as_guest):
     allow = require_access("write", "home/door/position")
-    assert allow(GUEST) is GUEST
+    assert allow(as_guest) is as_guest
     deny = require_access("write", "home/door/lock")
     with pytest.raises(HTTPException) as exc:
-        deny(GUEST)
+        deny(as_guest)
     assert exc.value.status_code == 403
