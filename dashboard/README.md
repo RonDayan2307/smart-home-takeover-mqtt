@@ -44,6 +44,30 @@ directory.
 | `DASHBOARD_MQTT_CA_FILE` | `~/mqtt-ca/ca.crt` | CA certificate used to verify the broker |
 | `DASHBOARD_SESSION_SECRET` | random per start | Signs the session cookie; set it to keep logins across restarts |
 | `DASHBOARD_SESSION_MAX_AGE` | `28800` | Session lifetime in seconds |
+| `DASHBOARD_DYNSEC_USERNAME` | empty | Dynamic Security account used to look up roles/ACLs (see below) |
+| `DASHBOARD_DYNSEC_PASSWORD` | empty | Password of that account; keep it in `.env`, never commit it |
+| `DASHBOARD_PERMISSIONS_CACHE_TTL` | `30` | Seconds a user's looked-up permissions are reused |
+
+## Permissions
+
+What a user may see or do comes from the broker, not from this repo. After login, the
+dashboard asks Dynamic Security for the user's roles, groups, ACLs and the default access
+(`getClient`, `getGroup`, `getRole`, `getDefaultACLAccess`) and works out whether the broker
+would allow a read (subscribe + receive) or a write (publish) on a topic.
+
+- `GET /api/permissions`: the current user's roles, groups and ACLs.
+- `POST /api/permissions/check`: `{"checks": [{"access": "read|write", "topic": "..."}]}`
+  returns an `allowed` flag for each pair, for showing or hiding widgets.
+- `require_access("write", topic)` in `app/api/deps.py`: a dependency that returns 403 unless
+  the broker would allow it.
+
+The broker remains the enforcer; these answers are hints and early rejection only.
+
+**The dynsec account is admin-equivalent.** Dynamic Security has no per-command permissions,
+so any client allowed to send dynsec commands can also create clients and change ACLs. Use a
+dedicated account (not the provisioning admin), keep its credentials only in `.env`, and only
+run the dashboard on machines you would trust with it. Without these settings, login still
+works but the permission endpoints return 503.
 
 ## Tests
 

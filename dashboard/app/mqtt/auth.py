@@ -10,7 +10,7 @@ class BrokerUnavailable(Exception):
     """The broker could not be reached (as opposed to rejecting the credentials)."""
 
 
-def _tls_context() -> ssl.SSLContext:
+def tls_context() -> ssl.SSLContext:
     # Verifies the broker certificate and hostname against our private CA.
     return ssl.create_default_context(cafile=str(settings.mqtt_ca_file))
 
@@ -29,7 +29,7 @@ async def verify_credentials(username: str, password: str) -> bool:
             port=settings.mqtt_port,
             username=username,
             password=password,
-            tls_context=_tls_context(),
+            tls_context=tls_context(),
             timeout=settings.mqtt_connect_timeout,
         )
         async with client:
