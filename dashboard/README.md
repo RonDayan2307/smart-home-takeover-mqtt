@@ -32,6 +32,28 @@ uv run python -m app
 This starts uvicorn bound to `127.0.0.1:8000` (the host is fixed in `app/__main__.py`).
 Add `--reload` for development: `uv run python -m app --reload`.
 
+## Using the dashboard
+
+Start the server and open <http://localhost:8000>. Sign in with your broker account.
+
+- **Lab:** one widget per device (door, alarm, LED, buzzer), driven live by `/api/stream`. A widget
+  you may not read shows "No access" and the topic it needs. Buttons are enabled only for command
+  topics you may publish to, and disabled buttons name the missing topic. Drag widgets by their
+  title bar; the layout is saved per user in the browser. The `⤢` button opens the device details:
+  event log, topics and ACL result, raw payloads, and a custom publish form.
+- **Broker log:** shown only to users who may read `$SYS/broker/log/#` (role `dashboard-log-reader`,
+  see `scripts/dynsec-dashboard.sh`). Filter by text and level, pause, clear, export. Subscribe and
+  unsubscribe lines are hidden by default.
+- Devices report only when something happens (nothing is retained), so a widget shows "no data yet"
+  until its first event. Command payloads match the firmware (`OPEN`, `CLOSED`, `LOCK`, `UNLOCK`,
+  `ARM`, `DISARM`, `ON`, `OFF`, `BEEP`, `GET_INFO`); see `app/static/logic.js`.
+- Not built yet: the admin pages (clients, roles, ACLs), state history and broker statistics.
+
+The UI is plain HTML, CSS and ES modules in `app/static/` (no build step). It serves a strict
+Content-Security-Policy (no inline script or style, no third-party origins), and everything that
+comes from the broker is rendered as text, never as HTML. Permissions are loaded at login, so
+reload the page after changing a user's roles on the broker.
+
 ## Configuration
 
 Settings are read from `DASHBOARD_*` environment variables or a `.env` file in this
@@ -99,5 +121,6 @@ works but the permission endpoints return 503.
 ## Tests
 
 ```sh
-uv run pytest
+uv run pytest                          # backend and static-asset tests
+node --test tests/js/logic.test.mjs    # frontend logic (needs Node 20+)
 ```

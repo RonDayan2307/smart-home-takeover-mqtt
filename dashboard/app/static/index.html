@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MQTT Lab Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login" class="hidden">
+ <form class="card" id="loginForm">
+  <h1>🔐 MQTT Lab Dashboard</h1>
+  <div class="sub">Sign in with your broker (Dynamic Security) account</div>
+  <label for="u">Username</label>
+  <input id="u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+  <label for="p">Password</label>
+  <input id="p" name="password" type="password" autocomplete="current-password" required>
+  <div class="row-top"><button class="btn pri wide" type="submit" id="loginBtn">Sign in</button></div>
+  <div id="loginerr" class="err hidden" role="alert"></div>
+ </form>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+ <header>
+  <span class="logo"><svg width="28" height="28" viewBox="0 0 64 64" fill="none" stroke="#58a6ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 30 32 8l24 22"/><path d="M14 26v28h36V26"/><path d="M26 54V40h12v14"/><path d="M24 33a11 11 0 0 1 16 0" stroke-width="3"/><circle cx="32" cy="35.5" r="1.6" fill="#58a6ff" stroke="none"/></svg>MQTT Lab</span>
+  <nav>
+   <button type="button" data-tab="lab" class="on">Lab</button>
+   <button type="button" data-tab="broker" id="brokerTabBtn" class="hidden">Broker log</button>
+  </nav>
+  <div class="who">
+   <span class="pill" id="streamPill"></span>
+   <span id="whoName"></span><span id="whoRole" class="pill"></span>
+   <button class="btn" type="button" id="logoutBtn">Log out</button>
+  </div>
+ </header>
+ <div id="banner" class="banner hidden" role="alert"></div>
+ <main>
+
+ <!-- ===== LAB ===== -->
+ <section id="tab-lab" class="tab on">
+  <div class="toolbar">
+   <span>Drag widgets by their title bar to arrange the lab. The layout is saved per user in this browser.</span>
+   <span class="grow"></span>
+   <button class="btn" type="button" id="resetLayout">Reset layout</button>
+   <span class="pill" id="aclSummary"></span>
+  </div>
+  <div id="canvas">
+   <svg id="links"></svg>
+   <div class="broker" id="brokerNode"><b>Mosquitto</b><br><span id="brokerHost">MQTT broker</span><br><span class="dot"></span>TLS</div>
+  </div>
+  <div class="notes-box">
+   <b>How access shows up:</b> the dashboard connects to the broker <i>as you</i>, so the widgets reflect exactly your roles.
+   No subscribe ACL means the widget shows “No access”; subscribe only gives read-only values; publish access on a command topic enables its buttons.
+   Disabled buttons name the missing topic. Devices report only when something happens, so a widget shows “no data yet” until its first event.
+  </div>
+ </section>
+
+ <!-- ===== BROKER LOG ===== -->
+ <section id="tab-broker" class="tab">
+  <div class="panel"><h3>Live broker log <span class="pill ok" id="logPill">streaming</span></h3>
+   <div class="filters">
+    <input type="text" id="logFilter" placeholder="filter text…" aria-label="Filter log text">
+    <select id="logLevel" aria-label="Minimum level">
+     <option value="all">All levels</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option>
+    </select>
+    <label><input type="checkbox" id="logSubs"> Show subscribe/unsubscribe</label>
+    <button class="btn" type="button" id="logPause">⏸ Pause</button>
+    <button class="btn" type="button" id="logClear">Clear</button>
+    <button class="btn" type="button" id="logExport">⬇ Export</button>
+   </div>
+   <div class="log" id="blog"></div>
+   <p class="note" id="logNote"></p>
+  </div>
+ </section>
+ </main>
+</div>
+
+<!-- ============ DEVICE MODAL ============ -->
+<div id="modal" class="overlay hidden"><div class="dlg" id="dlg"></div></div>
+<div id="toasts"></div>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
