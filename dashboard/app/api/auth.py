@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.api.deps import current_user
 from app.mqtt.auth import BrokerUnavailable, verify_credentials
+from app.services import permissions
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -16,6 +17,7 @@ class LoginRequest(BaseModel):
 
 class UserInfo(BaseModel):
     username: str
+
 
 
 @router.post("/login")
@@ -30,6 +32,7 @@ async def login(body: LoginRequest, request: Request) -> UserInfo:
     # Replace any previous session. Only the username is stored, never the password.
     request.session.clear()
     request.session["username"] = body.username
+    permissions.invalidate(body.username)  # a fresh login sees the broker's current ACLs
     return UserInfo(username=body.username)
 
 

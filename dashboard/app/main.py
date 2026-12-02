@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api import auth
+from app.api import auth, permissions
 from app.config import settings
 
 app = FastAPI(title="MQTT Lab Dashboard")
@@ -19,6 +19,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(permissions.router)
 
 
 @app.get("/health")
