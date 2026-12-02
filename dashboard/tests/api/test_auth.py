@@ -1,0 +1,77 @@
+import base64
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.mqtt.auth import BrokerUnavailable
+
+CREDS = {"username": "yoav", "password": "s3cret-pw"}
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def broker_accepts(monkeypatch):
+    async def fake(username, password):
+        return (username, password) == (CREDS["username"], CREDS["password"])
+
+    monkeypatch.setattr("app.api.auth.verify_credentials", fake)
+
+
+def test_me_requires_login(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_login_success_sets_session(client, broker_accepts):
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 200
+    assert r.json() == {"username": "yoav"}
+    assert client.get("/api/auth/me").json() == {"username": "yoav"}
+
+
+def test_login_wrong_password(client, broker_accepts):
+    r = client.post("/api/auth/login", json={**CREDS, "password": "nope"})
+    assert r.status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_login_broker_unavailable(client, monkeypatch):
+    async def down(username, password):
+        raise BrokerUnavailable("boom")
+
+    monkeypatch.setattr("app.api.auth.verify_credentials", down)
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 503
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_logout_clears_session(client, broker_accepts):
+    client.post("/api/auth/login", json=CREDS)
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_cookie_flags_and_contents(client, broker_accepts):
+    r = client.post("/api/auth/login", json=CREDS)
+    set_cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in set_cookie
+    assert "samesite=strict" in set_cookie
+    # Payload is base64 JSON before the first '.', readable but must not hold the password.
+    payload = client.cookies["session"].split(".")[0]
+    data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert data == {"username": "yoav"}
+    assert CREDS["password"] not in client.cookies["session"]
+
+
+def test_tampered_cookie_rejected(client, broker_accepts):
+    client.post("/api/auth/login", json=CREDS)
+    value = client.cookies["session"]
+    forged = base64.b64encode(json.dumps({"username": "admin"}).encode()).decode()
+    client.cookies.set("session", forged + "." + value.split(".", 1)[1])
+    assert client.get("/api/auth/me").status_code == 401
