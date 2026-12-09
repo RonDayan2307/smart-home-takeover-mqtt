@@ -47,6 +47,9 @@ directory.
 | `DASHBOARD_DYNSEC_USERNAME` | empty | Dynamic Security account used to look up roles/ACLs (see below) |
 | `DASHBOARD_DYNSEC_PASSWORD` | empty | Password of that account; keep it in `.env`, never commit it |
 | `DASHBOARD_PERMISSIONS_CACHE_TTL` | `30` | Seconds a user's looked-up permissions are reused |
+| `DASHBOARD_STREAM_KEEPALIVE` | `15` | Seconds between stream keepalives (which also re-check the session) |
+| `DASHBOARD_MAX_STREAM_TOPICS` | `50` | Topic filters allowed per stream |
+| `DASHBOARD_MAX_PAYLOAD_BYTES` | `4096` | Largest payload the publish endpoint accepts |
 
 ## Permissions
 
@@ -62,6 +65,30 @@ would allow a read (subscribe + receive) or a write (publish) on a topic.
   the broker would allow it.
 
 The broker remains the enforcer; these answers are hints and early rejection only.
+
+## Live data
+
+Live data and commands go through the **user's own broker connection**, so the broker enforces
+that user's ACLs on everything they see or send. The dashboard checks permissions first only
+to give clear errors (a denied MQTT 3.1.1 publish is otherwise dropped silently).
+
+- `GET /api/stream?topic=<filter>&topic=<filter>`: Server-Sent Events. Filters the user may
+  read are subscribed; the rest are listed as `denied`. Events: `hello`
+  (`{subscribed, denied}`), `message` (`{topic, payload, encoding, qos, retain, ts}`; binary
+  payloads are base64) and `error` (the stream then ends). It sends `: keepalive` comments
+  when idle and ends within one keepalive interval of logout. An open stream counts as
+  activity, so it keeps the session alive. Example: `curl -N -b jar 'localhost:8000/api/stream?topic=smarthome/door/info'`.
+  Use specific topics: with `subscribeLiteral` ACLs a wildcard subscription is not allowed.
+  The live log is just another stream, `topic=$SYS/broker/log/#`, available to users whose
+  role grants it (see `scripts/dynsec-dashboard.sh`, role `dashboard-log-reader`).
+- `POST /api/publish` `{"topic": "...", "payload": "...", "qos": 0|1}`: publishes as the user
+  (not retained). 204 on success, 403 if the broker would deny it. Wildcard and `$` topics are
+  rejected.
+
+**Sessions.** The cookie holds only an opaque session id. The session, including the user's
+MQTT password, lives in server memory only (never on disk, never in the cookie) so the
+dashboard can connect to the broker as that user. Logging out, restarting the server or 8 hours
+without activity discards it, and a copied cookie stops working at that point.
 
 **The dynsec account is admin-equivalent.** Dynamic Security has no per-command permissions,
 so any client allowed to send dynsec commands can also create clients and change ACLs. Use a

@@ -62,11 +62,30 @@ def test_cookie_flags_and_contents(client, broker_accepts):
     set_cookie = r.headers["set-cookie"].lower()
     assert "httponly" in set_cookie
     assert "samesite=strict" in set_cookie
-    # Payload is base64 JSON before the first '.', readable but must not hold the password.
+    # Payload is base64 JSON before the first '.', readable but holds only an opaque session id.
     payload = client.cookies["session"].split(".")[0]
     data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    assert data == {"username": "yoav"}
+    assert list(data) == ["sid"]
     assert CREDS["password"] not in client.cookies["session"]
+    assert CREDS["username"] not in json.dumps(data)
+
+
+def test_logout_revokes_the_session_server_side(client, broker_accepts):
+    client.post("/api/auth/login", json=CREDS)
+    stolen = client.cookies["session"]
+    client.post("/api/auth/logout")
+    # Replaying the old, still correctly signed cookie must not work any more.
+    client.cookies.set("session", stolen)
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_idle_session_expires(client, broker_accepts):
+    from app.services import sessions
+
+    client.post("/api/auth/login", json=CREDS)
+    for s in sessions._sessions.values():
+        s.last_seen -= 10**6
+    assert client.get("/api/auth/me").status_code == 401
 
 
 def test_tampered_cookie_rejected(client, broker_accepts):

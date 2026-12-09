@@ -31,5 +31,11 @@ class Settings(BaseSettings):
     # How long a user's looked-up permissions are reused before asking the broker again.
     permissions_cache_ttl: float = 30.0
 
+    # Live stream (Server-Sent Events) and publish limits.
+    stream_keepalive: float = 15.0  # seconds between keepalives, which also re-check the session
+    stream_queue_size: int = 1000  # messages buffered per stream; the oldest are dropped beyond this
+    max_stream_topics: int = 50  # topic filters per stream
+    max_payload_bytes: int = 4096  # largest payload the publish endpoint accepts
+
 
 settings = Settings()
