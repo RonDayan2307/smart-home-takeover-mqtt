@@ -1,7 +1,7 @@
-"""MQTT connections made with the *user's own* credentials.
+"""MQTT connections made with the logged-in admin's own credentials.
 
-The broker enforces that user's ACLs on everything they subscribe to or publish, so the
-dashboard cannot show or send more than the user could with any other MQTT client.
+The broker enforces that account's ACLs on everything it subscribes to or publishes, so the
+dashboard cannot show or send more than the admin could with any other MQTT client.
 """
 
 import asyncio
@@ -83,18 +83,29 @@ async def connect(username: str, password: str) -> AsyncIterator[aiomqtt.Client]
         raise BrokerUnavailable(str(exc)) from exc
 
 
-@asynccontextmanager
-async def open_stream(
-    username: str, password: str, filters: list[str]
-) -> AsyncIterator["asyncio.Queue[StreamMessage | Exception]"]:
-    """Subscribe to `filters` as the user and yield a queue of incoming messages.
+@dataclass
+class Stream:
+    """An open subscription: the message queue and which filters the broker accepted or refused."""
 
-    The queue holds StreamMessage items. If the connection drops, an Exception is put on the
-    queue as the last item. When the queue is full the oldest message is dropped.
+    queue: "asyncio.Queue[StreamMessage | Exception]"
+    subscribed: list[str]
+    denied: list[str]
+
+
+@asynccontextmanager
+async def open_stream(username: str, password: str, filters: list[str]) -> AsyncIterator[Stream]:
+    """Subscribe to `filters` as the logged-in admin and yield a Stream.
+
+    Filters the broker refuses (SUBACK 0x80) are listed in `denied` and not subscribed. The queue
+    holds StreamMessage items. If the connection drops, an Exception is put on the queue as the
+    last item. When the queue is full the oldest message is dropped.
     """
     async with connect(username, password) as client:
+        subscribed: list[str] = []
+        denied: list[str] = []
         for topic_filter in filters:
-            await client.subscribe(topic_filter)
+            granted = await client.subscribe(topic_filter)
+            (denied if any(code == 128 for code in granted) else subscribed).append(topic_filter)
 
         queue: asyncio.Queue[StreamMessage | Exception] = asyncio.Queue(
             maxsize=settings.stream_queue_size
@@ -115,7 +126,7 @@ async def open_stream(
 
         task = asyncio.create_task(pump())
         try:
-            yield queue
+            yield Stream(queue, subscribed, denied)
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

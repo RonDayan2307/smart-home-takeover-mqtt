@@ -29,10 +29,11 @@
   <nav>
    <button type="button" data-tab="lab" class="on">Lab</button>
    <button type="button" data-tab="broker" id="brokerTabBtn" class="hidden">Broker log</button>
+   <button type="button" data-tab="admin" id="adminTabBtn">Admin</button>
   </nav>
   <div class="who">
    <span class="pill" id="streamPill"></span>
-   <span id="whoName"></span><span id="whoRole" class="pill"></span>
+   <span id="whoName"></span>
    <button class="btn" type="button" id="logoutBtn">Log out</button>
   </div>
  </header>
@@ -42,10 +43,9 @@
  <!-- ===== LAB ===== -->
  <section id="tab-lab" class="tab on">
   <div class="toolbar">
-   <span>Drag widgets by their title bar to arrange the lab. The layout is saved per user in this browser.</span>
+   <span>Drag widgets by their title bar to arrange the lab. The layout is saved in this browser.</span>
    <span class="grow"></span>
    <button class="btn" type="button" id="resetLayout">Reset layout</button>
-   <span class="pill" id="aclSummary"></span>
   </div>
   <div id="canvas">
    <svg id="links"></svg>
@@ -53,8 +53,9 @@
   </div>
   <div class="notes-box">
    <b>How access shows up:</b> the dashboard connects to the broker <i>as you</i>, so the widgets reflect exactly your roles.
-   No subscribe ACL means the widget shows “No access”; subscribe only gives read-only values; publish access on a command topic enables its buttons.
-   Disabled buttons name the missing topic. Devices report only when something happens, so a widget shows “no data yet” until its first event.
+   If the broker refuses the subscription for a device, its widget shows “No access”. Commands are sent as you; the broker
+   silently drops a publish your role does not allow, so a “Sent” message means sent, not delivered.
+   Devices report only when something happens, so a widget shows “no data yet” until its first event.
   </div>
  </section>
 
@@ -75,8 +76,31 @@
    <p class="note" id="logNote"></p>
   </div>
  </section>
+
+ <!-- ===== ADMIN ===== -->
+ <section id="tab-admin" class="tab">
+  <p class="note">Backed by the broker's Dynamic Security plugin, using <b>your own</b> login: the broker decides what you may change.
+   You cannot delete your own account, change your own roles, or alter roles you hold.
+   Changes made here are listed under “Recent changes” below (kept only while this server runs).</p>
+  <div id="adminError" class="err hidden" role="alert"></div>
+  <div class="grid2">
+   <div class="panel"><h3>Clients (users) <button class="btn pri more" type="button" id="newClient">+ New client</button></h3>
+    <table><thead><tr><th>Username</th><th>Roles</th><th>Status</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+   <div class="panel"><h3>Roles <button class="btn pri more" type="button" id="newRole">+ New role</button></h3>
+    <table><thead><tr><th>Role</th><th>ACLs</th><th>Clients</th><th></th></tr></thead><tbody id="roleRows"></tbody></table></div>
+  </div>
+  <div class="panel gap" id="roleDetail"></div>
+  <div class="panel gap"><h3>Default ACL access</h3>
+   <p class="note">Applied when no role ACL matches. Keep all four on <b>deny</b> unless you know why not.</p>
+   <div id="defaultAcl"></div></div>
+  <div class="panel gap"><h3>Recent changes</h3>
+   <table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+ </section>
  </main>
 </div>
+
+<!-- ============ ADMIN FORM MODAL ============ -->
+<div id="modal2" class="overlay hidden"><div class="dlg narrow" id="dlg2"></div></div>
 
 <!-- ============ DEVICE MODAL ============ -->
 <div id="modal" class="overlay hidden"><div class="dlg" id="dlg"></div></div>

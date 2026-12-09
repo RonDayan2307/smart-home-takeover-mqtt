@@ -17,9 +17,6 @@ const alarm = (armed, triggered) => `<svg class="ico" viewBox="0 0 100 84"><path
 const led = (on) => `<svg class="ico" viewBox="0 0 100 84"><circle cx="50" cy="34" r="${on ? 30 : 0}" fill="#d2992233"/><path d="M36 50 V30 a14 14 0 0 1 28 0 V50 z" fill="${on ? '#ffd866' : '#2b3744'}" stroke="#8b9bab" stroke-width="2.5"/>
   <rect x="32" y="50" width="36" height="5" fill="#8b9bab"/><line x1="42" y1="55" x2="42" y2="74" stroke="#8b9bab" stroke-width="3"/><line x1="58" y1="55" x2="58" y2="70" stroke="#8b9bab" stroke-width="3"/></svg>`;
 
-const buzzer = (on) => `<svg class="ico" viewBox="0 0 100 84"><circle cx="50" cy="42" r="26" fill="${on ? '#d29922' : '#2b3744'}" stroke="#8b9bab" stroke-width="2.5"/><circle cx="50" cy="42" r="6" fill="#0f1419"/>
-  ${on ? '<path d="M84 28 q8 14 0 28 M92 20 q14 22 0 44" stroke="#d29922" stroke-width="3" fill="none"/>' : ''}</svg>`;
-
 /** SVG markup for a device, given the `flags` from summarize(). */
 export function deviceIcon(deviceId, flags) {
   switch (deviceId) {
@@ -27,9 +24,7 @@ export function deviceIcon(deviceId, flags) {
       return door(flags.open, flags.locked);
     case 'alarm':
       return alarm(flags.armed, flags.triggered);
-    case 'led':
-      return led(flags.on);
     default:
-      return buzzer(flags.on);
+      return led(flags.on);
   }
 }

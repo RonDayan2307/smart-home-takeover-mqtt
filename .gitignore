@@ -39,6 +39,11 @@ id_ed25519*
 **/.ssh/**
 *.swp
 *~
+.idea/
+
+# curl cookie jars (hold dashboard session cookies)
+jar
+**/jar
 
 # Raw terminal captures should be reviewed/redacted before sharing
 **/raw-logs/**

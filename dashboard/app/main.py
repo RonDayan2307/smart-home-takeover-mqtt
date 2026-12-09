@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api import auth, live, permissions
+from app.api import admin, auth, live
 from app.config import settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -47,8 +47,8 @@ async def ui_security_headers(request: Request, call_next):
 
 
 app.include_router(auth.router)
-app.include_router(permissions.router)
 app.include_router(live.router)
+app.include_router(admin.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 

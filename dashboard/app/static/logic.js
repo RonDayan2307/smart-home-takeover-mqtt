@@ -41,21 +41,9 @@ export const DEVICES = [
     x: 700,
     y: 150,
   },
-  {
-    id: 'buzzer',
-    name: 'Buzzer',
-    info: 'smarthome/buzzer/info',
-    commands: [
-      { label: 'On', topic: 'smarthome/buzzer/actions', payload: 'ON' },
-      { label: 'Beep', topic: 'smarthome/buzzer/actions', payload: 'BEEP' },
-      { label: 'Off', topic: 'smarthome/buzzer/actions', payload: 'OFF' },
-    ],
-    x: 700,
-    y: 400,
-  },
 ];
 
-// The broker's live log (needs `log_dest topic` and the dashboard-log-reader role).
+// The broker's live log (needs `log_dest topic` and a role that may read it, e.g. dynsec's `admin`).
 export const LOG_FILTER = '$SYS/broker/log/#';
 export const LOG_PREFIX = '$SYS/broker/log/';
 

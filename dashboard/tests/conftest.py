@@ -2,29 +2,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services import permissions, sessions
-from app.services.permissions import Acl, Permissions
-
-GUEST = Permissions(
-    username="guest",
-    roles=["guest"],
-    groups=[],
-    default_acl={"publishClientSend": False, "publishClientReceive": False, "subscribe": False},
-    acls=[
-        Acl(acltype="publishClientSend", topic="home/door/position", priority=10, allow=True),
-        Acl(acltype="subscribeLiteral", topic="home/door/info", priority=10, allow=True),
-        Acl(acltype="publishClientReceive", topic="home/door/info", priority=10, allow=True),
-    ],
-)
+from app.services import audit, sessions
 
 
 @pytest.fixture(autouse=True)
 def _clean_state():
-    permissions.invalidate()
     sessions.clear()
+    audit.clear()
     yield
-    permissions.invalidate()
     sessions.clear()
+    audit.clear()
 
 
 @pytest.fixture
@@ -35,27 +22,15 @@ def client():
 
 @pytest.fixture
 def login(client, monkeypatch):
-    """Log `client` in as any username, with the broker's answer mocked to 'accepted'."""
+    """Log `client` in as any username, with the broker's answer mocked to 'is an admin'."""
 
     async def accept(username, password):
-        return True
+        return None
 
-    monkeypatch.setattr("app.api.auth.verify_credentials", accept)
+    monkeypatch.setattr("app.api.auth.verify_admin", accept)
 
     def do_login(username: str = "yoav") -> None:
         r = client.post("/api/auth/login", json={"username": username, "password": "x"})
         assert r.status_code == 200
 
     return do_login
-
-
-@pytest.fixture
-def as_guest(monkeypatch):
-    """Make the permission lookup return GUEST's permissions (the user should log in as guest)."""
-
-    async def fake(username):
-        assert username == "guest"
-        return GUEST
-
-    monkeypatch.setattr("app.api.deps.get_permissions", fake)
-    return GUEST

@@ -7,13 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.deps import current_permissions, current_session
+from app.api.deps import current_session
 from app.config import settings
 from app.mqtt import user as user_mqtt
 from app.mqtt.auth import BrokerUnavailable
 from app.mqtt.user import CredentialsRejected
 from app.services import sessions
-from app.services.permissions import Permissions
 from app.services.sessions import UserSession
 
 router = APIRouter(prefix="/api", tags=["live"])
@@ -40,13 +39,12 @@ def _sse(event: str, data: dict[str, Any]) -> str:
 async def stream(
     request: Request,
     session: Annotated[UserSession, Depends(current_session)],
-    perms: Annotated[Permissions, Depends(current_permissions)],
     topic: Annotated[list[str], Query(min_length=1)],
 ) -> StreamingResponse:
     """Server-Sent Events: live messages for the requested topic filters.
 
-    Only filters the user may read are subscribed, and the broker still enforces the user's ACLs
-    on the connection itself. Events:
+    The broker enforces the admin's ACLs on the connection: filters it refuses are reported as
+    denied. Events:
       hello    {"subscribed": [...], "denied": [...]}   once, first
       message  {"topic","payload","encoding","qos","retain","ts"}
       error    {"detail": "..."}                        then the stream ends
@@ -62,20 +60,18 @@ async def stream(
     if bad:
         raise HTTPException(status_code=422, detail=f"invalid topic filter: {bad[0]!r}")
 
-    allowed = [f for f in filters if perms.can("read", f)]
-    denied = [f for f in filters if f not in allowed]
     sid = request.session.get("sid")
     password = session.password.get_secret_value()
 
     async def events() -> AsyncIterator[str]:
-        yield _sse("hello", {"subscribed": allowed, "denied": denied})
-        if not allowed:
-            return
         try:
-            async with user_mqtt.open_stream(session.username, password, allowed) as queue:
+            async with user_mqtt.open_stream(session.username, password, filters) as stream:
+                yield _sse("hello", {"subscribed": stream.subscribed, "denied": stream.denied})
+                if not stream.subscribed:
+                    return
                 while True:
                     try:
-                        item = await asyncio.wait_for(queue.get(), settings.stream_keepalive)
+                        item = await asyncio.wait_for(stream.queue.get(), settings.stream_keepalive)
                     except TimeoutError:
                         if sessions.get(sid) is None:  # logged out or expired
                             break
@@ -127,15 +123,12 @@ async def publish(
     body: PublishRequest,
     request: Request,
     session: Annotated[UserSession, Depends(current_session)],
-    perms: Annotated[Permissions, Depends(current_permissions)],
 ) -> Response:
-    """Publish a message as the logged-in user (not retained).
+    """Publish a message as the logged-in admin (not retained).
 
-    Checked against the user's ACLs first. This is necessary: for MQTT 3.1.1 the broker silently
-    drops a publish it denies instead of returning an error.
+    The broker enforces the admin's ACLs. With MQTT 3.1.1 it silently drops a publish it denies
+    instead of returning an error, so a 204 means "sent", not "delivered".
     """
-    if not perms.can("write", body.topic):
-        raise HTTPException(status_code=403, detail=f"Not allowed to publish to {body.topic}")
     try:
         await user_mqtt.publish(
             session.username,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates the Mosquitto Dynamic Security roles, clients and ACLs for the
-# ESP32 devices (led, buzzer, door, alarm), the household users (owner, viewer,
+# ESP32 devices (led, door, alarm), the household users (owner, viewer,
 # guest), and a role-less "stranger" client (can connect, can do nothing; usable
 # as an attacker stand-in).
 #
@@ -16,7 +16,7 @@
 #   PW_OWNER PW_VIEWER PW_GUEST PW_STRANGER  household / guest / stranger passwords
 #                          (use single quotes: export PW_OWNER='pa$$word!')
 #
-# Device usernames and passwords (led, buzzer, door, alarm) are read from
+# Device usernames and passwords (led, door, alarm) are read from
 # firmware/esp32-clients/include/secrets.h (override the path with SECRETS_FILE).
 #
 # Optional: MQTT_PORT (default 8883); USER_<NAME> / PW_<NAME> override any
@@ -41,18 +41,16 @@ secret() { # <C identifier> -> string value from secrets.h (empty if missing)
 }
 
 USER_LED="${USER_LED:-$(secret MQTT_LED_USERNAME)}"
-USER_BUZZER="${USER_BUZZER:-$(secret MQTT_BUZZER_USERNAME)}"
 USER_DOOR="${USER_DOOR:-$(secret MQTT_DOOR_USERNAME)}"
 USER_ALARM="${USER_ALARM:-$(secret MQTT_ALARM_USERNAME)}"
 PW_LED="${PW_LED:-$(secret MQTT_LED_PASSWORD)}"
-PW_BUZZER="${PW_BUZZER:-$(secret MQTT_BUZZER_PASSWORD)}"
 PW_DOOR="${PW_DOOR:-$(secret MQTT_DOOR_PASSWORD)}"
 PW_ALARM="${PW_ALARM:-$(secret MQTT_ALARM_PASSWORD)}"
 
-: "${USER_LED:?not in $SECRETS_FILE}" "${USER_BUZZER:?not in $SECRETS_FILE}"
-: "${USER_DOOR:?not in $SECRETS_FILE}" "${USER_ALARM:?not in $SECRETS_FILE}"
-: "${PW_LED:?not in $SECRETS_FILE}" "${PW_BUZZER:?not in $SECRETS_FILE}"
-: "${PW_DOOR:?not in $SECRETS_FILE}" "${PW_ALARM:?not in $SECRETS_FILE}"
+: "${USER_LED:?not in $SECRETS_FILE}" "${USER_DOOR:?not in $SECRETS_FILE}"
+: "${USER_ALARM:?not in $SECRETS_FILE}"
+: "${PW_LED:?not in $SECRETS_FILE}" "${PW_DOOR:?not in $SECRETS_FILE}"
+: "${PW_ALARM:?not in $SECRETS_FILE}"
 : "${PW_OWNER:?}" "${PW_VIEWER:?}" "${PW_GUEST:?}" "${PW_STRANGER:?}"
 
 USER_OWNER="${USER_OWNER:-household-owner}"
@@ -91,17 +89,13 @@ done
 # ------------------------------------------------------------------
 # Roles (topics mirror SUBSCRIPTIONS/PUBLICATIONS in src/devices/*.cpp)
 # ------------------------------------------------------------------
-for r in led-device buzzer-device door-device alarm-device household-viewer household-guest household-owner; do
+for r in led-device door-device alarm-device household-viewer household-guest household-owner; do
     ctrl createRole "$r"
 done
 
 # led: receives commands, reports info
 allow_sub led-device smarthome/led/actions
 allow_pub led-device smarthome/led/info
-
-# buzzer: receives commands, reports info
-allow_sub buzzer-device smarthome/buzzer/actions
-allow_pub buzzer-device smarthome/buzzer/info
 
 # door: receives open/close (position) and lock/unlock, reports info and alerts
 allow_sub door-device smarthome/door/position
@@ -115,22 +109,22 @@ allow_sub alarm-device smarthome/door/alert
 allow_pub alarm-device smarthome/alarm/info
 
 # household-viewer: read-only (state and alerts), no commands
-for t in led/info buzzer/info alarm/info door/info door/alert; do
+for t in led/info alarm/info door/info door/alert; do
     allow_sub household-viewer "smarthome/$t"
 done
 
 # household-guest: may open/close the door and see its state. It cannot lock or
-# unlock, nor touch the alarm, LED or buzzer. Opening a locked door makes the
+# unlock, nor touch the alarm or LED. Opening a locked door makes the
 # door device publish an alert, so a guest doing that sets off an armed alarm.
 allow_pub household-guest smarthome/door/position
 allow_sub household-guest smarthome/door/info
 
 # household-owner: same visibility as the viewer, plus every command topic
 # (including door open/close and lock/unlock and alarm arm/disarm).
-for t in led/info buzzer/info alarm/info door/info door/alert; do
+for t in led/info alarm/info door/info door/alert; do
     allow_sub household-owner "smarthome/$t"
 done
-for t in led/actions buzzer/actions alarm/actions door/position door/lock; do
+for t in led/actions alarm/actions door/position door/lock; do
     allow_pub household-owner "smarthome/$t"
 done
 
@@ -138,7 +132,6 @@ done
 # Clients
 # ------------------------------------------------------------------
 make_client "$USER_LED"    "$PW_LED"    led-device
-make_client "$USER_BUZZER" "$PW_BUZZER" buzzer-device
 make_client "$USER_DOOR"   "$PW_DOOR"   door-device
 make_client "$USER_ALARM"  "$PW_ALARM"  alarm-device
 make_client "$USER_OWNER"  "$PW_OWNER"  household-owner

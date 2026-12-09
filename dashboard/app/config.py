@@ -1,7 +1,7 @@
 import secrets
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,15 +21,6 @@ class Settings(BaseSettings):
     # to keep sessions across restarts.
     session_secret: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     session_max_age: int = 8 * 60 * 60  # 8 hours in seconds
-
-    # Account used only to read roles/ACLs through Dynamic Security. Dynsec has no
-    # per-command permissions, so this account can do everything the dynsec admin can:
-    # treat it like admin credentials. Use a dedicated account (not the provisioning
-    # admin), keep it in .env, and only run the dashboard on machines you trust with it.
-    dynsec_username: str = ""
-    dynsec_password: SecretStr = SecretStr("")
-    # How long a user's looked-up permissions are reused before asking the broker again.
-    permissions_cache_ttl: float = 30.0
 
     # Live stream (Server-Sent Events) and publish limits.
     stream_keepalive: float = 15.0  # seconds between keepalives, which also re-check the session

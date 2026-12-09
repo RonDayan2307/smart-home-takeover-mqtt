@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from app.api.deps import current_user
-from app.mqtt.auth import BrokerUnavailable, verify_credentials
-from app.services import permissions, sessions
+from app.mqtt.auth import BrokerUnavailable
+from app.mqtt.dynsec import DynsecAuthRejected, DynsecError, verify_admin
+from app.services import sessions
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -21,23 +22,30 @@ class UserInfo(BaseModel):
 
 @router.post("/login")
 async def login(body: LoginRequest, request: Request) -> UserInfo:
-    """Authenticate by connecting to the broker as the user.
+    """Log in a broker administrator.
 
-    The password is kept in server memory for the session (so the dashboard can connect to the
-    broker as this user) and is never written to the cookie, which holds only a session id.
+    The credentials are checked by connecting to the broker as that user and sending one
+    Dynamic Security command. Accounts the broker does not let administer it are refused. The
+    password is kept in server memory for the session (so the dashboard can connect to the broker
+    as this user) and is never written to the cookie, which holds only a session id.
     """
+    if not body.username or not body.password:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
     try:
-        ok = await verify_credentials(body.username, body.password)
+        await verify_admin(body.username, body.password)
+    except DynsecAuthRejected as exc:
+        raise HTTPException(status_code=401, detail="Invalid username or password") from exc
     except BrokerUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"Broker unavailable: {exc}") from exc
-    if not ok:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+    except DynsecError as exc:
+        raise HTTPException(
+            status_code=403, detail="This account is not a Dynamic Security administrator"
+        ) from exc
     # Replace any previous session for this browser.
     sessions.destroy(request.session.get("sid"))
     sid = sessions.create(body.username, body.password)
     request.session.clear()
     request.session["sid"] = sid
-    permissions.invalidate(body.username)  # a fresh login sees the broker's current ACLs
     return UserInfo(username=body.username)
 
 
