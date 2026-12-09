@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.mqtt.auth import BrokerUnavailable
+from app.mqtt.dynsec import DynsecAuthRejected, DynsecError
 
 CREDS = {"username": "yoav", "password": "s3cret-pw"}
 
@@ -19,9 +20,10 @@ def client():
 @pytest.fixture
 def broker_accepts(monkeypatch):
     async def fake(username, password):
-        return (username, password) == (CREDS["username"], CREDS["password"])
+        if (username, password) != (CREDS["username"], CREDS["password"]):
+            raise DynsecAuthRejected("bad credentials")
 
-    monkeypatch.setattr("app.api.auth.verify_credentials", fake)
+    monkeypatch.setattr("app.api.auth.verify_admin", fake)
 
 
 def test_me_requires_login(client):
@@ -41,11 +43,30 @@ def test_login_wrong_password(client, broker_accepts):
     assert client.get("/api/auth/me").status_code == 401
 
 
+def test_login_empty_credentials_never_reach_the_broker(client, monkeypatch):
+    async def boom(username, password):
+        raise AssertionError("the broker must not be contacted")
+
+    monkeypatch.setattr("app.api.auth.verify_admin", boom)
+    assert client.post("/api/auth/login", json={"username": "", "password": "x"}).status_code == 401
+    assert client.post("/api/auth/login", json={"username": "yoav", "password": ""}).status_code == 401
+
+
+def test_login_refuses_accounts_that_are_not_dynsec_admins(client, monkeypatch):
+    async def not_admin(username, password):
+        raise DynsecError("this account is not allowed to use Dynamic Security")
+
+    monkeypatch.setattr("app.api.auth.verify_admin", not_admin)
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 403
+    assert client.get("/api/auth/me").status_code == 401  # no session was created
+
+
 def test_login_broker_unavailable(client, monkeypatch):
     async def down(username, password):
         raise BrokerUnavailable("boom")
 
-    monkeypatch.setattr("app.api.auth.verify_credentials", down)
+    monkeypatch.setattr("app.api.auth.verify_admin", down)
     r = client.post("/api/auth/login", json=CREDS)
     assert r.status_code == 503
     assert client.get("/api/auth/me").status_code == 401

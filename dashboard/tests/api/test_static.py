@@ -15,7 +15,15 @@ def test_index_is_served_with_security_headers(client):
 
 
 def test_static_assets_are_served(client):
-    for name, mime in [("app.js", "javascript"), ("logic.js", "javascript"), ("icons.js", "javascript"), ("style.css", "css")]:
+    assets = [
+        ("app.js", "javascript"),
+        ("admin.js", "javascript"),
+        ("ui.js", "javascript"),
+        ("logic.js", "javascript"),
+        ("icons.js", "javascript"),
+        ("style.css", "css"),
+    ]
+    for name, mime in assets:
         r = client.get(f"/static/{name}")
         assert r.status_code == 200, name
         assert mime in r.headers["content-type"], name

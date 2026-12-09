@@ -65,6 +65,13 @@ def destroy(sid: str | None) -> None:
     _sessions.pop(sid, None)  # type: ignore[arg-type]
 
 
+def destroy_session(session: UserSession) -> None:
+    """Remove a session when only the object (not its id) is at hand."""
+    for sid, stored in list(_sessions.items()):
+        if stored is session:
+            del _sessions[sid]
+
+
 def clear() -> None:
     """Drop every session (used by tests)."""
     _sessions.clear()

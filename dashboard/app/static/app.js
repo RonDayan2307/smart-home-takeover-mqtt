@@ -13,8 +13,9 @@ import {
   summarize,
 } from './logic.js';
 import { deviceIcon } from './icons.js';
+import { $, api, h, toast } from './ui.js';
+import { initAdmin, resetAdmin, showAdmin } from './admin.js';
 
-const $ = (id) => document.getElementById(id);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const MAX_DEVICE_LOG = 200;
 const MAX_LOG_LINES = 1000;
@@ -23,8 +24,7 @@ const MAX_LOG_LINES = 1000;
 
 const state = {
   user: null,
-  roles: [],
-  can: { read: {}, write: {} }, // topic -> boolean, from POST /api/permissions/check
+  readable: {}, // topic filter -> did the broker accept our subscription? (from the stream's hello)
   logAccess: false, // did the stream accept the broker-log filter?
   devices: {}, // id -> { info, raw: {topic: {payload, ts}}, log: [], lastSeen, alertAt }
   positions: {}, // id -> {x, y}
@@ -45,61 +45,6 @@ resetDevices();
 
 /* ---------------------------------------------------------------- helpers */
 
-/**
- * Tiny DOM builder. Everything goes in through textContent / setAttribute, never innerHTML,
- * because device payloads and log lines are untrusted.
- */
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value === undefined || value === null || value === false) continue;
-    if (key === 'class') el.className = value;
-    else if (key === 'text') el.textContent = value;
-    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-    else if (value === true) el.setAttribute(key, '');
-    else el.setAttribute(key, value);
-  }
-  for (const child of children.flat()) {
-    if (child !== undefined && child !== null && child !== false) el.append(child);
-  }
-  return el;
-}
-
-function toast(message, kind = '') {
-  const el = h('div', { class: `toast ${kind}`, text: message });
-  $('toasts').append(el);
-  setTimeout(() => el.remove(), 4500);
-}
-
-function detailText(body, fallback) {
-  const detail = body && body.detail;
-  if (typeof detail === 'string') return detail;
-  if (Array.isArray(detail)) return detail.map((d) => d.msg || String(d)).join('; ');
-  return fallback;
-}
-
-async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (res.status === 204) return null;
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    /* not JSON */
-  }
-  if (!res.ok) {
-    const err = new Error(detailText(data, res.statusText));
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
 function showBanner(message) {
   const el = $('banner');
   el.textContent = message;
@@ -117,6 +62,7 @@ function setStream(kind, text) {
 function showLogin(message = '') {
   stopStream();
   closeModal();
+  resetAdmin();
   state.user = null;
   $('app').classList.add('hidden');
   $('login').classList.remove('hidden');
@@ -161,8 +107,7 @@ async function onLogout() {
 async function enterApp(username) {
   resetDevices();
   state.user = username;
-  state.can = { read: {}, write: {} };
-  state.roles = [];
+  state.readable = {};
   state.logAccess = false;
   state.logLines = [];
   $('blog').replaceChildren();
@@ -173,48 +118,10 @@ async function enterApp(username) {
   loadLayout();
   showBanner('');
 
-  let permissionsOk = true;
-  try {
-    await loadPermissions();
-  } catch (e) {
-    if (e.status === 401) {
-      showLogin('Session ended — please log in again.');
-      return;
-    }
-    permissionsOk = false;
-    showBanner(`Permission lookup failed: ${e.message}. Controls and live data are unavailable.`);
-  }
-
-  renderRoles();
   renderCanvas();
-  updateAclSummary();
+  updateTabs();
   showTab('lab');
-  if (permissionsOk) startStream();
-  else setStream('bad', 'no live data');
-}
-
-async function loadPermissions() {
-  const perms = await api('/api/permissions');
-  state.roles = perms.roles;
-  const checks = [];
-  for (const d of DEVICES) {
-    for (const topic of deviceReadTopics(d)) checks.push({ access: 'read', topic });
-    for (const topic of commandTopics(d)) checks.push({ access: 'write', topic });
-  }
-  const results = await api('/api/permissions/check', { method: 'POST', body: { checks } });
-  for (const r of results) state.can[r.access][r.topic] = r.allowed;
-}
-
-function renderRoles() {
-  $('whoRole').textContent = state.roles.length ? state.roles.join(', ') : '(no role)';
-}
-
-function updateAclSummary() {
-  const visible = DEVICES.filter((d) => state.can.read[d.info]).length;
-  const commands = new Set(
-    DEVICES.flatMap((d) => commandTopics(d)).filter((t) => state.can.write[t]),
-  ).size;
-  $('aclSummary').textContent = `${visible}/${DEVICES.length} devices visible · ${commands} command topics`;
+  startStream();
 }
 
 /* ---------------------------------------------------------------- tabs */
@@ -224,6 +131,7 @@ function showTab(name) {
   for (const tab of document.querySelectorAll('.tab')) tab.classList.toggle('on', tab.id === `tab-${name}`);
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.tab === name);
   if (name === 'lab') drawLinks();
+  if (name === 'admin') showAdmin();
 }
 
 function updateTabs() {
@@ -244,9 +152,9 @@ function startStream() {
   stopStream();
   const params = new URLSearchParams();
   for (const d of DEVICES) {
-    for (const topic of deviceReadTopics(d)) if (state.can.read[topic]) params.append('topic', topic);
+    for (const topic of deviceReadTopics(d)) params.append('topic', topic);
   }
-  // Ask for the broker log too; the server only subscribes if this user is allowed to read it.
+  // Ask for the broker log too; the broker refuses the subscription if the admin's role lacks it.
   params.append('topic', LOG_FILTER);
 
   // One stream per page: browsers allow only ~6 HTTP/1.1 connections per site.
@@ -257,9 +165,13 @@ function startStream() {
   es.addEventListener('open', () => setStream('ok', 'live'));
 
   es.addEventListener('hello', (e) => {
-    const { subscribed } = JSON.parse(e.data);
+    const { subscribed, denied } = JSON.parse(e.data);
+    state.readable = {};
+    for (const topic of subscribed) state.readable[topic] = true;
+    for (const topic of denied) state.readable[topic] = false;
     state.logAccess = subscribed.includes(LOG_FILTER);
     updateTabs();
+    for (const device of DEVICES) renderBody(device);
     $('logNote').textContent = state.logAccess
       ? 'Live feed of $SYS/broker/log/#. Only events seen while this page is open are shown; the broker keeps no history.'
       : '';
@@ -379,7 +291,7 @@ function renderBody(device) {
   if (!body) return;
   body.replaceChildren();
 
-  if (!state.can.read[device.info]) {
+  if (state.readable[device.info] === false) {
     pill.className = 'pill';
     pill.textContent = 'locked';
     body.append(
@@ -402,24 +314,19 @@ function renderBody(device) {
   if (seen) body.append(kv('Last seen', ago(st.lastSeen), { class: 'ago', 'data-ts': String(st.lastSeen) }));
   if (st.alertAt) body.append(kv('Last alert', clock(st.alertAt), { class: 'bad-text' }));
 
-  if (!device.commands.some((c) => state.can.write[c.topic])) {
-    body.append(h('div', { class: 'ro', text: '👁 read-only' }));
-  }
   body.append(
     h(
       'div',
       { class: 'acts' },
-      device.commands.map((c) => {
-        const allowed = state.can.write[c.topic] === true;
-        return h('button', {
+      device.commands.map((c) =>
+        h('button', {
           class: 'btn',
           type: 'button',
           text: c.label,
-          disabled: !allowed,
-          title: allowed ? `${c.payload} → ${c.topic}` : `Missing publish ACL on ${c.topic}`,
+          title: `${c.payload} → ${c.topic}`,
           onclick: () => publish(c.topic, c.payload),
-        });
-      }),
+        }),
+      ),
     ),
   );
 }
@@ -507,7 +414,7 @@ function resetLayout() {
 
 function openDevice(id) {
   const device = DEVICES.find((d) => d.id === id);
-  if (!state.can.read[device.info]) {
+  if (state.readable[device.info] === false) {
     toast(`No subscribe access to ${device.info}`, 'bad');
     return;
   }
@@ -580,8 +487,7 @@ function fillLeft(device) {
           class: 'btn',
           type: 'button',
           text: c.label,
-          disabled: !state.can.write[c.topic],
-          title: state.can.write[c.topic] ? `${c.payload} → ${c.topic}` : `Missing publish ACL on ${c.topic}`,
+          title: `${c.payload} → ${c.topic}`,
           onclick: () => publish(c.topic, c.payload),
         }),
       ),
@@ -610,14 +516,17 @@ function refreshModal(device) {
 }
 
 function topicsTable(device) {
+  // Read access is known from the broker's answer to our subscription. Publishing cannot be
+  // checked ahead of time: the broker silently drops a denied publish, so there is no result.
   const rows = [
-    ...deviceReadTopics(device).map((t) => ({ topic: t, dir: '← read', acl: 'subscribe + publishClientReceive', ok: state.can.read[t] })),
-    ...commandTopics(device).map((t) => ({ topic: t, dir: '→ write', acl: 'publishClientSend', ok: state.can.write[t] })),
+    ...deviceReadTopics(device).map((t) => ({ topic: t, dir: '← read', acl: 'subscribe + publishClientReceive', ok: state.readable[t] })),
+    ...commandTopics(device).map((t) => ({ topic: t, dir: '→ write', acl: 'publishClientSend', ok: undefined })),
   ];
+  const result = (ok) => (ok === undefined ? ['', 'broker decides'] : [ok ? 'ok' : 'bad', ok ? 'allowed' : 'denied']);
   return h(
     'div',
     {},
-    h('p', { class: 'note' }, 'What ', h('b', { text: state.user }), " may do with this device's topics (from the broker's role ACLs):"),
+    h('p', { class: 'note' }, 'How the broker treats ', h('b', { text: state.user }), " for this device's topics:"),
     h(
       'table',
       {},
@@ -625,16 +534,17 @@ function topicsTable(device) {
       h(
         'tbody',
         {},
-        rows.map((r) =>
-          h(
+        rows.map((r) => {
+          const [kind, label] = result(r.ok);
+          return h(
             'tr',
             {},
-            h('td', {}, h('span', { class: `chip ${r.ok ? '' : 'deny'}`, text: r.topic })),
+            h('td', {}, h('span', { class: `chip ${r.ok === false ? 'deny' : ''}`, text: r.topic })),
             h('td', { text: r.dir }),
             h('td', { text: r.acl }),
-            h('td', {}, h('span', { class: `pill ${r.ok ? 'ok' : 'bad'}`, text: r.ok ? 'allowed' : 'denied' })),
-          ),
-        ),
+            h('td', {}, h('span', { class: `pill ${kind}`, text: label })),
+          );
+        }),
       ),
     ),
   );
@@ -652,17 +562,17 @@ function rawText(device) {
 }
 
 function rawPanel(device) {
-  const writable = commandTopics(device).filter((t) => state.can.write[t]);
+  const writable = commandTopics(device);
   const parts = [h('pre', { id: 'm-rawpre', text: rawText(device) }), h('h4', { text: 'Publish custom payload' })];
   if (!writable.length) {
-    parts.push(h('div', { class: 'ro', text: "👁 No publish access to any of this device's command topics." }));
+    parts.push(h('div', { class: 'ro', text: "This device has no command topics." }));
     return h('div', {}, parts);
   }
   const payload = h('input', { type: 'text', placeholder: 'payload, e.g. LOCK', 'aria-label': 'Payload' });
   const qos = h('select', { 'aria-label': 'QoS' }, h('option', { value: '0', text: 'QoS 0' }), h('option', { value: '1', text: 'QoS 1', selected: true }));
   const boxes = writable.map((t, i) => h('input', { type: 'checkbox', value: t, checked: i === 0 }));
   parts.push(
-    h('p', { class: 'note' }, 'Pick one or more topics (only those you have publish access to):'),
+    h('p', { class: 'note' }, 'Pick one or more topics. The broker silently drops a publish your role does not allow:'),
     h('div', { class: 'pubtopics' }, boxes.map((b) => h('label', {}, b, h('span', { class: 'chip', text: b.value })))),
     h(
       'div',
@@ -766,6 +676,10 @@ $('logPause').addEventListener('click', () => {
   $('logPill').textContent = state.logPaused ? 'paused' : 'streaming';
   $('logPill').className = `pill ${state.logPaused ? 'warn' : 'ok'}`;
   if (!state.logPaused) renderLog();
+});
+
+initAdmin({
+  onSessionEnded: () => showLogin('Session ended — please log in again.'),
 });
 
 // Keep the "x s ago" labels fresh.

@@ -1,8 +1,8 @@
 """Client for the Mosquitto Dynamic Security control topic.
 
-Used only to read roles and ACLs. The account in DASHBOARD_DYNSEC_USERNAME/PASSWORD must be
-allowed to send dynsec commands. Dynamic Security has no per-command permissions, so that
-account can do everything the dynsec admin can: treat its credentials like admin credentials.
+Every session is opened with the logged-in admin's own credentials, so the broker decides what
+they may do. Dynamic Security has no per-command permissions: any client that may send commands
+can create clients and change ACLs, which is why only such clients may log in to the dashboard.
 """
 
 import asyncio
@@ -21,12 +21,12 @@ CONTROL_TOPIC = "$CONTROL/dynamic-security/v1"
 RESPONSE_TOPIC = f"{CONTROL_TOPIC}/response"
 
 
-class DynsecNotConfigured(Exception):
-    """No dynsec account is configured."""
-
-
 class DynsecError(Exception):
-    """The broker refused the dynsec account or did not answer."""
+    """The broker refused the account or did not answer."""
+
+
+class DynsecAuthRejected(DynsecError):
+    """The broker refused the username/password used to open a dynsec session."""
 
 
 class DynsecSession:
@@ -65,33 +65,49 @@ class DynsecSession:
                         break
         except TimeoutError as exc:
             raise DynsecError(
-                "no response from Dynamic Security; check the dynsec account's ACLs"
+                "no response from Dynamic Security; check the account's ACLs"
             ) from exc
         return [found[correlation] for correlation in ids]
 
 
 @asynccontextmanager
-async def session() -> AsyncIterator[DynsecSession]:
-    """Open a connection as the dynsec account, subscribed to the response topic."""
-    if not settings.dynsec_username:
-        raise DynsecNotConfigured(
-            "set DASHBOARD_DYNSEC_USERNAME and DASHBOARD_DYNSEC_PASSWORD to enable permission lookup"
-        )
+async def _open(username: str, password: str, who: str) -> AsyncIterator[DynsecSession]:
+    """Connect as `username`, subscribe to the response topic and yield a command session."""
     try:
         client = aiomqtt.Client(
             hostname=settings.mqtt_host,
             port=settings.mqtt_port,
-            username=settings.dynsec_username,
-            password=settings.dynsec_password.get_secret_value(),
+            username=username,
+            password=password,
             tls_context=tls_context(),
             timeout=settings.mqtt_connect_timeout,
         )
         async with client:
-            await client.subscribe(RESPONSE_TOPIC)
+            granted = await client.subscribe(RESPONSE_TOPIC)
+            if any(code == 128 for code in granted):  # SUBACK failure: the ACLs refuse it
+                raise DynsecError("this account is not allowed to use Dynamic Security")
             yield DynsecSession(client)
     except aiomqtt.MqttCodeError as exc:
         if exc.rc in (4, 5, 134, 135):
-            raise DynsecError("the broker rejected the dynsec account's credentials") from exc
+            raise DynsecAuthRejected(f"the broker rejected {who} credentials") from exc
         raise BrokerUnavailable(str(exc)) from exc
     except (aiomqtt.MqttError, ssl.SSLError, OSError) as exc:
         raise BrokerUnavailable(str(exc)) from exc
+
+
+@asynccontextmanager
+async def user_session(username: str, password: str) -> AsyncIterator[DynsecSession]:
+    """Open a session as the logged-in admin, so the broker decides what they may administer."""
+    async with _open(username, password, "your") as dyn:
+        yield dyn
+
+
+async def verify_admin(username: str, password: str) -> None:
+    """Check that these credentials belong to a Dynamic Security administrator.
+
+    Sends one harmless read command over the user's own connection. Raises DynsecAuthRejected
+    (wrong credentials), BrokerUnavailable (broker or TLS problem) or DynsecError (the account
+    is valid but the broker does not let it use Dynamic Security).
+    """
+    async with user_session(username, password) as dyn:
+        await dyn.send([{"command": "getDefaultACLAccess"}])
