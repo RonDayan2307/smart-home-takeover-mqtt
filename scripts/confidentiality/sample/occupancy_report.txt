@@ -1,0 +1,27 @@
+[replay] reading scripts/confidentiality/sample/door_info_week.csv (offline; no broker/credentials used)
+============================================================
+ OCCUPANCY / BEHAVIOURAL DOSSIER (from door/info leak)
+============================================================
+ capture span : 2026-12-07 06:58:00 -> 23:05:00  (160h07m), 79 events
+ last state   : CLOSED_LOCKED  (door=CLOSED lock=LOCKED led_ready=true)
+ posture      : SECURED
+ activity     : 13 unlock / 13 lock, 20 open / 20 close, 2 reconnect
+ empty window : longest secured (quiet CLOSED_LOCKED) = 7h58m, from 08:32:00 to 16:30:00
+ by-hour      : ·······██▁▁▁·▁··▁█·▂···▄
+                0   4   8   12  16  20  
+ busiest hour : 07:00 (15 changes)
+ quiet hours  : 00-06,12,14-15,18,20-22  <- inferred empty/asleep window (illustrative; needs multi-day capture)
+ occupancy timeline (most recent 12):
+   12-12 13:35:00  CLOSE    
+   12-12 19:30:00  OPEN       physical presence
+   12-12 19:31:00  CLOSE    
+   12-12 19:32:00  LOCK       secured (departure or night)
+   12-12 23:15:00  UNLOCK     someone present / arrival
+   12-12 23:40:00  LOCK       secured (departure or night)
+   12-13 09:55:00  UNLOCK     someone present / arrival
+   12-13 11:30:00  OPEN       physical presence
+   12-13 11:45:00  CLOSE    
+   12-13 16:00:00  OPEN       physical presence
+   12-13 16:20:00  CLOSE    
+   12-13 23:05:00  LOCK       secured (departure or night)
+============================================================
