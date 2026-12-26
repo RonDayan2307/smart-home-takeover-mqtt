@@ -60,18 +60,14 @@
 | קובץ | וקטור | משאב מותקף |
 |---|---|---|
 | `connection_exhaustion.py` | מיצוי חיבורים / הצפת TLS Handshakes | קבצי תיאור (FD), זיכרון, CPU |
-| `oversized_payload_flood.py` | הצפת הודעות גדולות ל-Topic מותר | זיכרון, רוחב-פס |
-| `retained_message_flood.py` | הצפת הודעות `retained` / כתיבות `persistence` | זיכרון, דיסק (I/O) |
 | `slow_reader.py` | מנוי שאינו קורא (Queue Buildup) — הווקטור החלש ביותר כאן | זיכרון (חסום ע"י `max_queued_messages`) |
 | `combined_flood.py` | כלי משולב (Publish Flood + Slow Reader) | זיכרון, CPU |
-| `command_amplification.py` | **הגברה / רפלקציה**: כל Publish ל-`door/position` מאלץ את מכשיר הדלת לפרסם `door/info` (גם Payload לא-חוקי → `invalid_command`), וה-Broker מפזר אותו לכל המנויים (owner/viewer/guest) | CPU של המכשיר + רדיו, רוחב-פס ו-Fan-out בצד ה-Broker |
 | `broker_monitor.sh` | **ניטור** Out-of-Band מעל SSH + `docker stats` (אינו עובר דרך ה-MQTT, כדי שהתקיפה לא תשבש את המדידה) | — |
 
-**הערה על ההגברה (`command_amplification.py`):** בקשה זעירה אחת של `guest` (פעולת ה-Publish
-היחידה המותרת לו) ממונפת ל: עבודה על ה-ESP32 + שידור `door/info` יוצא, ואז פיזור של ההודעה
-לכל מנויי `door/info`. מכפיל-ההגברה הוא ביחס `גודל-תגובה / גודל-בקשה` כפול מספר המנויים.
-**מגן בטיחות מבני:** ברירת-המחדל היא Payload לא-חוקי, ולכן ה-Firmware לעולם אינו מגיע ל-
-`changeState()` — הכלי אינו יכול לפתוח את הדלת או להפעיל אזעקה.
+**תיקיית `draft/`:** שלושה וקטורים נוספים — `oversized_payload_flood.py` (הצפת הודעות
+גדולות), `command_amplification.py` (הגברה/רפלקציה דרך `door/position`→`door/info`)
+ו-`retained_message_flood.py` (הצפת הודעות `retained`) — ממומשים ונבדקו בפועל מול
+ה-Broker, אך טרם אושרו כפגיעה עצמאית אפקטיבית בזמינות.
 
 ---
 
@@ -128,16 +124,12 @@ The dashboard displays system state, user permissions, and MQTT traffic, and is 
 | File | Vector | Resource targeted |
 |---|---|---|
 | `connection_exhaustion.py` | Connection exhaustion / TLS-handshake flood | File descriptors, memory, CPU |
-| `oversized_payload_flood.py` | Oversized-message flood on an allowed Topic | Memory, bandwidth |
-| `retained_message_flood.py` | `retained` flood / `persistence` write amplification | Memory, disk I/O |
 | `slow_reader.py` | Non-reading subscriber (queue buildup) — weakest vector here | Memory (bounded by `max_queued_messages`) |
 | `combined_flood.py` | Combined tool (publish flood + slow reader) | Memory, CPU |
-| `command_amplification.py` | **Amplification / reflection**: every publish to `door/position` forces the door device to emit a `door/info` (even an invalid payload → `invalid_command`), which the broker fans out to all subscribers (owner/viewer/guest) | Device CPU + radio, bandwidth, broker-side fan-out |
 | `broker_monitor.sh` | **Monitoring** — out-of-band over SSH + `docker stats` (does not traverse MQTT, so the attack cannot throttle the measurement) | — |
 
-**On amplification (`command_amplification.py`):** one tiny guest request — the single
-publish the guest is allowed — is leveraged into: work on the ESP32 + one outbound
-`door/info`, then a fan-out of that message to every `door/info` subscriber. The
-amplification factor is `response size / request size` times the subscriber count.
-**Structural safety:** the default payload is *invalid*, so the firmware never reaches
-`changeState()` — the tool cannot open the door or trip the alarm by construction.
+**`draft/` folder:** three more vectors — `oversized_payload_flood.py` (oversized-message
+flood), `command_amplification.py` (amplification/reflection via
+`door/position`→`door/info`), and `retained_message_flood.py` (`retained` flood) — are
+implemented and have been tested against the real broker, but are not yet confirmed as
+effective standalone availability hits.
