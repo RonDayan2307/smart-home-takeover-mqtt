@@ -4,8 +4,6 @@
 #   scripts/dynsec-bootstrap.sh <scenario>
 #
 # Scenarios (see infrastructure/raspberry-pi/mosquitto/scenarios/README.md):
-#   ch1-plaintext        no TLS (port 1883)
-#   ch2-permissive-acl   TLS, guest may do anything (INSECURE)
 #   ch3-least-privilege  TLS, least-privilege ACLs, Client IDs not bound
 #   ch4-clientid-bound   + device Client IDs bound to their accounts
 #   ch5-hardened         same accounts as ch4
@@ -24,12 +22,10 @@ SCENARIO="${1:-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
 case "$SCENARIO" in
-    ch1-plaintext)       MQTT_TLS=0; ACL_PROFILE=least-privilege; BIND_CLIENT_IDS=0 ;;
-    ch2-permissive-acl)  MQTT_TLS=1; ACL_PROFILE=permissive;      BIND_CLIENT_IDS=0 ;;
-    ch3-least-privilege) MQTT_TLS=1; ACL_PROFILE=least-privilege; BIND_CLIENT_IDS=0 ;;
+    ch3-least-privilege) MQTT_TLS=1; BIND_CLIENT_IDS=0 ;;
     ch4-clientid-bound|ch5-hardened)
-                         MQTT_TLS=1; ACL_PROFILE=least-privilege; BIND_CLIENT_IDS=1 ;;
-    *) sed -n '2,12p' "$0" >&2; exit 1 ;;
+                         MQTT_TLS=1; BIND_CLIENT_IDS=1 ;;
+    *) sed -n '2,15p' "$0" >&2; exit 1 ;;
 esac
 
 MQTT_HOST="${MQTT_HOST:-192.168.0.16}"
@@ -147,11 +143,6 @@ done
 # door device publish an alert, so a guest doing that sets off an armed alarm.
 allow_pub household-guest smarthome/door/position
 allow_sub household-guest smarthome/door/info
-if [ "$ACL_PROFILE" = permissive ]; then
-    echo "WARNING: permissive ACLs, household-guest gets '#'" >&2
-    allow_pub household-guest '#'
-    allow_sub household-guest '#'
-fi
 
 # household-owner: same visibility as the viewer, plus every command topic
 # (including door open/close and lock/unlock and alarm arm/disarm).

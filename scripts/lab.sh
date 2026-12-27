@@ -37,5 +37,12 @@ rsync -a --delete "$src/scenarios/" "$pi:mosquitto/scenarios/"
 echo "==> Starting $scenario on the Pi (fresh state)"
 ssh -t "$pi" "cd ~/mosquitto && ./scenario.sh up $scenario --fresh"
 
-echo "==> Provisioning"
-"$repo/scripts/dynsec-bootstrap.sh" "$scenario"
+case "$scenario" in
+    ch1-plaintext|ch2-permissive-acl)
+        echo "==> No ACL plugin for $scenario; password file already provisioned by scenario.sh"
+        ;;
+    *)
+        echo "==> Provisioning"
+        "$repo/scripts/dynsec-bootstrap.sh" "$scenario"
+        ;;
+esac
