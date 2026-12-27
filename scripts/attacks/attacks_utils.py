@@ -33,7 +33,7 @@ def preflight(hostname: str, port: int, user: str, password: str, ca_file_path: 
         state["conn"] = reason_code
         got.set()
 
-    client = make_client(user, password, "preflight", ca_file_path)
+    client = make_client(user, password, client_id=user, ca_file_path=ca_file_path)
     client.on_connect = on_connect
     try:
         client.connect(hostname, port)
