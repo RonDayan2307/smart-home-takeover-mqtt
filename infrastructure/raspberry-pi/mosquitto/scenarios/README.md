@@ -9,7 +9,7 @@ five chapters. Each chapter's "vulnerable" state is the previous chapter's
 | `ch1-plaintext` | 1883 | Ch1 vulnerable (no TLS) | plaintext listener | no TLS |
 | `ch2-permissive-acl` | 8883 | Ch1 fixed, Ch2 vulnerable | TLS | guest gets `#` |
 | `ch3-least-privilege` | 8883 | Ch2 fixed, Ch3 vulnerable | TLS | least-privilege, Client IDs unbound |
-| `ch4-clientid-bound` | 8883 | Ch3 fixed, Ch4 vulnerable | TLS, no limits | device Client IDs bound |
+| `ch4-clientid-bound` | 8883 | Ch3 fixed, Ch4 vulnerable | TLS, no limits | all accounts pinned to one Client ID (admin excluded) |
 | `ch5-hardened` | 8883 | Ch4 fixed, Ch5 baseline | TLS + limits | same as ch4 |
 
 ## What is separate, what is shared
