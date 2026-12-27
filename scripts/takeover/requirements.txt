@@ -1,5 +1,6 @@
-# Dependencies for scripts/takeover/open_broker_takeover.py (LAB USE ONLY).
-# Isolated to this PoC; install into a venv so it does not disturb other scripts:
+# Dependencies for the scripts/takeover/ PoCs (LAB USE ONLY).
+# paho-mqtt: both tools. scapy: only no_tls_takeover.py's live sniff.
+# Isolated to these PoCs; install into a venv so it does not disturb other scripts:
 #   python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 paho-mqtt>=2.0
 scapy>=2.5

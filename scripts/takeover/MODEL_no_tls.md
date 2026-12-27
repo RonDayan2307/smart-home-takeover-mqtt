@@ -2,7 +2,7 @@
 
 **Scenario:** `config_no_tls` — plaintext listener on `1883`, password auth, but
 **no ACLs** (flat `mosquitto_password_file.so`, no `acl_file`).
-**Tool:** `open_broker_takeover.py`.
+**Tool:** `no_tls_takeover.py`.
 **Impact class:** confidentiality + integrity → full house compromise.
 
 ## Attacker model

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the MQTT CONNECT credential parser in open_broker_takeover.py.
+"""Tests for the MQTT CONNECT credential parser in no_tls_takeover.py.
 
 Pure stdlib (unittest) so it runs without paho/scapy installed:
     python3 -m unittest test_parse_connect -v
@@ -7,7 +7,7 @@ Pure stdlib (unittest) so it runs without paho/scapy installed:
 import struct
 import unittest
 
-from open_broker_takeover import parse_connect
+from no_tls_takeover import parse_connect
 
 
 # ── Helpers: build raw MQTT 3.1.1 CONNECT packets to feed the parser ──────

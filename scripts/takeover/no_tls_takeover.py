@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""open_broker_takeover.py — LAB USE ONLY. No-TLS + no-ACL house takeover.
+"""no_tls_takeover.py — LAB USE ONLY. No-TLS + no-ACL house takeover.
 
 Demonstrates, against the config_no_tls scenario (plaintext 1883, password auth,
 NO ACLs), that a same-LAN attacker can own the whole house in two steps:
@@ -27,17 +27,17 @@ Safety: reading is the default and is harmless. Actuation (--takeover /
 
 Usage:
   # read-only: sniff creds live, then dump household state
-  sudo python3 open_broker_takeover.py --iface en0
+  sudo python3 no_tls_takeover.py --iface en0
 
   # full break-in (gated): disarm, unlock, open
-  sudo python3 open_broker_takeover.py --iface en0 --takeover --arm
+  sudo python3 no_tls_takeover.py --iface en0 --takeover --arm
 
   # undo
-  python3 open_broker_takeover.py --user owner --takeover --restore --arm
+  python3 no_tls_takeover.py --user owner --takeover --restore --arm
   # (--user reads the password from $MQTT_TAKEOVER_PASSWORD or prompts)
 
   # parse creds from a capture instead of sniffing live (no root needed)
-  python3 open_broker_takeover.py --pcap mqtt.pcap --takeover --arm
+  python3 no_tls_takeover.py --pcap mqtt.pcap --takeover --arm
 """
 from __future__ import annotations
 
