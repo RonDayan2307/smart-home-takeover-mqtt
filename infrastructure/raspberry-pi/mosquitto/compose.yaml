@@ -1,4 +1,3 @@
-
 services:
   mosquitto:
     image: eclipse-mosquitto:2.1.2-alpine
@@ -6,9 +5,10 @@ services:
     restart: unless-stopped
 
     ports:
-      - "192.168.0.16:8883:8883"
+      - "192.168.0.16:${MQTT_PORT:?use scenario.sh}:${MQTT_PORT}"
 
     volumes:
-      - ./config:/mosquitto/config:ro
-      - ./data:/mosquitto/data
-      - ./log:/mosquitto/log
+      - ./scenarios/${SCENARIO:?use scenario.sh}/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./config/certs:/mosquitto/config/certs:ro
+      - ./data/${SCENARIO}:/mosquitto/data
+      - ./log/${SCENARIO}:/mosquitto/log
