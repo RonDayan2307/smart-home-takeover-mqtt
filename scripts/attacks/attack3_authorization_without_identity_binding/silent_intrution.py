@@ -12,6 +12,8 @@ back, keeping it offline for the whole door-open window.
 Precondition: alarm-device must already be ARMED by the real owner.
 
 Preflight: one MQTT 3.1.1 CONNACK check before the swarm starts.
+
+Run directly from this folder: uv run python3 silent_intrution.py
 """
 
 import os
