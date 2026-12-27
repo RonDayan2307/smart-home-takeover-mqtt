@@ -163,19 +163,28 @@ for t in led/actions alarm/actions door/position door/lock; do
 done
 
 # ------------------------------------------------------------------
+# unpinned: the dashboard connects with random IDs and admin is trusted.
+# ------------------------------------------------------------------
 if [ "$BIND_CLIENT_IDS" = 1 ]; then
+    CID_OWNER="${CID_OWNER:-$USER_OWNER}";       CID_VIEWER="${CID_VIEWER:-$USER_VIEWER}"
+    CID_GUEST="${CID_GUEST:-$USER_GUEST}";       CID_STRANGER="${CID_STRANGER:-$USER_STRANGER}"
     make_client "$USER_LED"    "$PW_LED"    led-device   "$CID_LED"
     make_client "$USER_DOOR"   "$PW_DOOR"   door-device  "$CID_DOOR"
     make_client "$USER_ALARM"  "$PW_ALARM"  alarm-device "$CID_ALARM"
+    make_client "$USER_OWNER"  "$PW_OWNER"  household-owner  "$CID_OWNER"
+    make_client "$USER_VIEWER" "$PW_VIEWER" household-viewer "$CID_VIEWER"
+    make_client "$USER_GUEST"  "$PW_GUEST"  household-guest  "$CID_GUEST"
+    make_client "$USER_STRANGER" "$PW_STRANGER" "" "$CID_STRANGER" # no role: can connect, can do nothing
+    echo "Pinned Client IDs: owner=$CID_OWNER viewer=$CID_VIEWER guest=$CID_GUEST stranger=$CID_STRANGER"
 else
     make_client "$USER_LED"    "$PW_LED"    led-device
     make_client "$USER_DOOR"   "$PW_DOOR"   door-device
     make_client "$USER_ALARM"  "$PW_ALARM"  alarm-device
+    make_client "$USER_OWNER"  "$PW_OWNER"  household-owner
+    make_client "$USER_VIEWER" "$PW_VIEWER" household-viewer
+    make_client "$USER_GUEST"  "$PW_GUEST"  household-guest
+    make_client "$USER_STRANGER" "$PW_STRANGER" # no role: can connect, can do nothing
 fi
-make_client "$USER_OWNER"  "$PW_OWNER"  household-owner
-make_client "$USER_VIEWER" "$PW_VIEWER" household-viewer
-make_client "$USER_GUEST"  "$PW_GUEST"  household-guest
-make_client "$USER_STRANGER" "$PW_STRANGER" # no role: can connect, can do nothing
 
 ctrl addClientRole "$DYNSEC_ADMIN_USER" household-owner 1
 echo "Done: $SCENARIO provisioned. Verify with: mosquitto_ctrl ... dynsec listClients"
