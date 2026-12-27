@@ -8,6 +8,8 @@ handshake + MQTT CONNECT (so the broker runs the dynsec auth / role lookup),
 then drops. Targets CPU.
 
 Preflight: one MQTT 3.1.1 CONNACK check before the attack starts.
+
+Run directly from this folder: uv run python3 connection_exhaustion.py
 """
 
 import sys

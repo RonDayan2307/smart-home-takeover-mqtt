@@ -5,7 +5,17 @@ description = "MQTT attack/monitoring scripts (availability, confidentiality, in
 requires-python = ">=3.11"
 dependencies = [
     "paho-mqtt>=2.1.0",
+    "scapy>=2.8.0",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["attacks"]
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
