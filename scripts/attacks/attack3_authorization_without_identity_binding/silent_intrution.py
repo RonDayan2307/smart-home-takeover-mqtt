@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""silent_intrusion.py. Runs on Mac, targets Pi mosquitto.
-
+"""
 Attack 3/5: Client ID eviction + QoS-0 drop-while-offline (MQTT 3.1.1).
 
 guest has no permissions on alarm-device's topics, but can still knock it
