@@ -27,7 +27,7 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 
-from attacks.attacks_utils import get_password, make_client, preflight
+from attacks.attacks_utils import connect, get_password, make_client, preflight, teardown
 
 BROKER_IP = "192.168.0.16"
 HOSTNAME = "pi5mqttserver.local"
@@ -111,19 +111,9 @@ def _run_hijack(proc_index: int, password: str, stop: EventType, any_holding: Ev
               f"evictions_seen={ev} reconnect_failed={f}", file=sys.stderr, flush=True)
 
 def run_door(password: str) -> None:
-    client = make_client(USER, password, "", CA_FILE)  # empty id -> broker assigns, no clash with the hijackers
-    state: dict[str, Any] = {"event": threading.Event(), "connected": False}
-
-    def on_connect(c: mqtt.Client, userdata: Any, flags: Any, reason_code: Any, properties: Any) -> None:
-        state["connected"] = reason_code == 0
-        state["event"].set()
-
-    client.on_connect = on_connect
-    client.connect(HOSTNAME, PORT, keepalive=30)
-    client.loop_start()
-    if not state["event"].wait(timeout=5) or not state["connected"]:
-        print("[door] guest connect failed")
-        client.loop_stop()
+    # empty client id -> broker assigns, no clash with the hijackers
+    client = connect(HOSTNAME, PORT, USER, password, CA_FILE, client_id="", label="door")
+    if client is None:
         return
 
     print(f"[timeline] t={time.monotonic():.3f} publishing OPEN to {DOOR_TOPIC}")
@@ -136,8 +126,7 @@ def run_door(password: str) -> None:
     print(f"[timeline] t={time.monotonic():.3f} publishing CLOSED to {DOOR_TOPIC}")
     client.publish(DOOR_TOPIC, payload="CLOSED", qos=1)
     time.sleep(1)
-    client.loop_stop()
-    client.disconnect()
+    teardown(client)
 
 def main() -> None:
     password = get_password(USER)

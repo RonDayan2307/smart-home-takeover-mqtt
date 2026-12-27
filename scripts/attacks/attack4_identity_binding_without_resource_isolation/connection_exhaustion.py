@@ -18,7 +18,7 @@ import time
 from multiprocessing import Event, Process
 from multiprocessing.synchronize import Event as EventType
 
-from attacks.attacks_utils import get_password, make_client, preflight
+from attacks.attacks_utils import get_password, make_client, preflight, teardown
 import os
 import signal
 
@@ -47,11 +47,7 @@ def _churn_worker(password: str, stop: EventType, stats: dict[str, int]) -> None
             time.sleep(0.05)                    # backoff so a dead broker won't spin hot
         finally:
             # Disconnects successful clients
-            if client is not None:
-                try:
-                    client.disconnect()
-                except Exception:
-                    pass
+            teardown(client)
 
 def _run_churn(proc_index: int, password: str, stop: EventType) -> None:
     """Run churn attack on one process with pid: proc_index. Run with 'WORKERS_PER_PROC' threads."""
